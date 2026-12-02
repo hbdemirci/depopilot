@@ -1,0 +1,38 @@
+package com.depopilot.server.warehouse;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+
+public interface StockRepository extends JpaRepository<Stock, Long>, JpaSpecificationExecutor<Stock> {
+
+    @Override
+    @EntityGraph(attributePaths = {"product", "location"})
+    Page<Stock> findAll(Specification<Stock> spec, Pageable pageable);
+
+    @Query("select s from Stock s join fetch s.location l where s.product.id in :productIds order by l.code")
+    List<Stock> findWithLocationByProductIds(Collection<Long> productIds);
+
+    @Query("select s from Stock s join fetch s.product p where s.location.id = :locationId order by p.sku")
+    List<Stock> findWithProductByLocationId(Long locationId);
+
+    Optional<Stock> findByProductIdAndLocationId(Long productId, Long locationId);
+
+    /** Toplam stoğu yeniden sipariş seviyesinin altında kalan ürünler (hiç stoğu olmayanlar dahil). */
+    @Query("""
+            select new com.depopilot.server.warehouse.LowStockRow(
+                p.sku, p.name, p.category, coalesce(sum(s.quantity), 0L), p.reorderLevel)
+            from Product p left join Stock s on s.product = p
+            group by p.id, p.sku, p.name, p.category, p.reorderLevel
+            having coalesce(sum(s.quantity), 0L) < p.reorderLevel
+            order by p.reorderLevel - coalesce(sum(s.quantity), 0L) desc, p.sku
+            """)
+    List<LowStockRow> findLowStock();
+}
