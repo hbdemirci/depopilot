@@ -29,7 +29,12 @@
         <!-- Docker olmayan makinelerde test veritabanı yedeği. Bkz. docs/adr/002-test-veritabani.md -->
         <embedded-postgres.version>2.2.3</embedded-postgres.version>
         <embedded-postgres-binaries.version>16.16.0</embedded-postgres-binaries.version>
+        <!-- Son kararlı sürüm (Maven Central, 10.0.0-rc1 aday sürüm). Bkz. docs/adr/005-optimizasyon-motoru.md -->
+        <ortools.version>9.15.6755</ortools.version>
         <depopilot.test.db>auto</depopilot.test.db>
+        <!-- Benchmark'lar (eval/results/*.csv) normal test koşusunda çalışmaz: ./mvnw -pl server test -Pbenchmark -->
+        <depopilot.test.groups/>
+        <depopilot.test.excludedGroups>benchmark</depopilot.test.excludedGroups>
     </properties>
 
     <dependencyManagement>
@@ -40,6 +45,11 @@
                 <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.google.ortools</groupId>
+                <artifactId>ortools-java</artifactId>
+                <version>${ortools.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.zonky.test</groupId>
@@ -98,6 +108,8 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                    <groups>${depopilot.test.groups}</groups>
+                    <excludedGroups>${depopilot.test.excludedGroups}</excludedGroups>
                     <systemPropertyVariables>
                         <!-- auto | testcontainers | embedded (bkz. docs/adr/002-test-veritabani.md) -->
                         <depopilot.test.db>${depopilot.test.db}</depopilot.test.db>
@@ -106,4 +118,16 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Optimizasyon benchmark'ı: yalnızca @Tag("benchmark") testleri, sonuçlar eval/results/ altına -->
+        <profile>
+            <id>benchmark</id>
+            <properties>
+                <depopilot.test.groups>benchmark</depopilot.test.groups>
+                <depopilot.test.excludedGroups/>
+                <surefire.failIfNoSpecifiedTests>false</surefire.failIfNoSpecifiedTests>
+            </properties>
+        </profile>
+    </profiles>
 </project>

@@ -48,6 +48,11 @@
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
+        <!-- Sevkiyat rotalama (CVRP). Native kütüphaneler platform jar'larından yüklenir. -->
+        <dependency>
+            <groupId>com.google.ortools</groupId>
+            <artifactId>ortools-java</artifactId>
+        </dependency>
         <!-- BCrypt (demo kullanıcı şifreleri). Faz 5'te tam Spring Security eklenecek. -->
         <dependency>
             <groupId>org.springframework.security</groupId>
