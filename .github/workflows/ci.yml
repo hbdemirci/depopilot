@@ -19,7 +19,8 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Maven verify
-        run: ./mvnw -B -ntp verify
+        # CI'da Docker vardır; embedded PostgreSQL yedeğinin bir sorunu gizlememesi için Testcontainers zorunlu
+        run: ./mvnw -B -ntp verify -Ddepopilot.test.db=testcontainers
 
   frontend:
     name: Frontend (lint + build)

@@ -1,6 +1,27 @@
 spring:
   application:
     name: depopilot-server
+  # .env dosyası (repo kökü) yerel çalıştırmada otomatik okunur; Docker'da ortam değişkenleri kullanılır.
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:depopilot}
+    username: ${POSTGRES_USER:depopilot}
+    password: ${POSTGRES_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Şema yalnızca Flyway ile yönetilir; Hibernate sadece eşleşmeyi doğrular.
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
 
 server:
   port: 8080
@@ -13,3 +34,6 @@ management:
   endpoint:
     health:
       show-details: never
+
+depopilot:
+  time-zone: Europe/Istanbul

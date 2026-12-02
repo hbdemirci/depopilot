@@ -8,14 +8,16 @@ Tek kişilik yazılım mühendisliği bitirme projesi.
 
 ## Komutlar
 
-Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan.
+Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan. PowerShell'de noktalı `-D` argümanlarını tırnakla: `mvnw.cmd verify "-Ddepopilot.test.db=embedded"`.
 
 | İş | Komut |
 |---|---|
 | Backend build + tüm testler | `./mvnw verify` |
 | Tek modül | `./mvnw -pl server verify` |
 | Tek test sınıfı | `./mvnw -pl server test -Dtest=HealthEndpointTest` |
-| server'ı çalıştır (8080) | `./mvnw -pl server spring-boot:run` |
+| server'ı çalıştır (8080) | `./mvnw -pl server spring-boot:run` (PostgreSQL gerekir) |
+| server'ı geçici DB ile çalıştır | `./mvnw -pl server spring-boot:test-run` (Docker varsa Testcontainers, yoksa embedded PostgreSQL) |
+| Test DB modunu zorla | `./mvnw verify -Ddepopilot.test.db=testcontainers` (`auto` / `testcontainers` / `embedded`, bkz. ADR-002) |
 | assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run` |
 | PostgreSQL | `docker compose up -d postgres` (önce `.env.example` → `.env`) |
 | Web geliştirme (5173) | `cd web && npm ci && npm run dev` |
@@ -47,6 +49,9 @@ docker-compose.yml # Altyapı (şimdilik postgres)
 - Gizli bilgiler yalnızca `.env`'de; `.env` commit edilmez, `.env.example` güncel tutulur. Loglara kişisel veri veya token yazılmaz.
 - **Sürüm tahmin etme**: Maven Central, npm veya start.spring.io'dan doğrula. Spring Boot 4 starter/test paket adları değişti; yeni bağımlılıkta Initializr çıktısını referans al (bkz. `docs/adr/001-surum-secimi.md`).
 - Spec'te belirsiz nokta → makul karar + `docs/adr/NNN-baslik.md`. Mimariyi kökten değiştirecekse önce sor.
-- Test: optimizasyon için unit test, servisler için Testcontainers, MCP tool'ları için MCP client üzerinden test.
+- Test: optimizasyon için unit test, servisler için gerçek PostgreSQL üzerinde entegrasyon testi (`support/IntegrationTest` taban sınıfı, `@Transactional` ile geri alınır, veri `support/TestData` ile kurulur), MCP tool'ları için MCP client üzerinden test.
+- Hibernate `ddl-auto: validate`: entity eşlemesi Flyway şemasıyla uyuşmazsa uygulama açılmaz.
+- REST: liste endpoint'leri `PageResponse` döner (`page`, `size` ≤ 100), sıralama endpoint başına sabittir. Hatalar Türkçe `ProblemDetail`.
+- Metin arama Türkçe karakter duyarsızdır (`common/TextSearch`); veritabanı locale'ine güvenme.
 - Frontend: TypeScript strict, tipli API istemcisi, sunucu durumu TanStack Query ile.
 - Commit'ler küçük ve Conventional Commits formatında (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `ci:`).

@@ -2,15 +2,12 @@ package com.depopilot.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.depopilot.server.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-class HealthEndpointTest {
+class HealthEndpointTest extends IntegrationTest {
 
     @Autowired
     private MockMvcTester mvc;
