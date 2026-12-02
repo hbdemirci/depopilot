@@ -3,6 +3,11 @@ package com.depopilot.server.support;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.DockerClientFactory;
@@ -31,6 +36,29 @@ public final class TestDatabase {
     }
 
     private TestDatabase() {
+    }
+
+    /**
+     * Aynı PostgreSQL sunucusunda ayrı bir veritabanı döner (yoksa oluşturur). Seed'li testler bu sayede
+     * boş veritabanı bekleyen testleri etkilemez.
+     */
+    public static synchronized ConnectionInfo database(String name) {
+        if (!name.matches("[a-z_][a-z0-9_]*")) {
+            throw new IllegalArgumentException("Geçersiz veritabanı adı: " + name);
+        }
+        ConnectionInfo base = get();
+        try (Connection c = DriverManager.getConnection(base.jdbcUrl(), base.username(), base.password());
+                Statement s = c.createStatement()) {
+            try (ResultSet rs = s.executeQuery("select 1 from pg_database where datname = '" + name + "'")) {
+                if (!rs.next()) {
+                    s.execute("create database " + name);
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Test veritabanı oluşturulamadı: " + name, e);
+        }
+        String url = base.jdbcUrl().replaceFirst("(jdbc:postgresql://[^/]+/)[^?]*", "$1" + name);
+        return new ConnectionInfo(url, base.username(), base.password(), base.mode());
     }
 
     public static ConnectionInfo get() {
