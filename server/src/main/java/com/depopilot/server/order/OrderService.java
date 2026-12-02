@@ -1,10 +1,17 @@
 package com.depopilot.server.order;
 
+import com.depopilot.server.catalog.Product;
+import com.depopilot.server.catalog.ProductRepository;
 import com.depopilot.server.common.NotFoundException;
 import com.depopilot.server.common.PageResponse;
 import com.depopilot.server.common.Paging;
+import com.depopilot.server.customer.Customer;
+import com.depopilot.server.customer.CustomerRepository;
+import com.depopilot.server.order.NewOrder.NewOrderLine;
 import com.depopilot.server.order.OrderViews.OrderDetail;
 import com.depopilot.server.order.OrderViews.OrderSummary;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Locale;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -18,9 +25,16 @@ public class OrderService {
     private static final Sort DEFAULT_SORT = Sort.by("dueDate", "priority", "orderNo");
 
     private final CustomerOrderRepository orders;
+    private final CustomerRepository customers;
+    private final ProductRepository products;
+    private final Clock clock;
 
-    public OrderService(CustomerOrderRepository orders) {
+    public OrderService(CustomerOrderRepository orders, CustomerRepository customers, ProductRepository products,
+            Clock clock) {
         this.orders = orders;
+        this.customers = customers;
+        this.products = products;
+        this.clock = clock;
     }
 
     public PageResponse<OrderSummary> search(OrderFilter filter, int page, int size) {
@@ -33,6 +47,25 @@ public class OrderService {
         return orders.findDetailedByOrderNo(normalized)
                 .map(OrderDetail::from)
                 .orElseThrow(() -> new NotFoundException("Sipariş bulunamadı: " + normalized));
+    }
+
+    /** Yeni sipariş oluşturur; numara {@code customer_order_no_seq} sırasından alınır. */
+    @Transactional
+    public OrderDetail create(NewOrder command) {
+        if (command.lines().isEmpty()) {
+            throw new IllegalArgumentException("Sipariş en az bir kalem içermeli");
+        }
+        Customer customer = customers.findById(command.customerId())
+                .orElseThrow(() -> new NotFoundException("Müşteri bulunamadı: " + command.customerId()));
+        String orderNo = "SP-" + orders.nextOrderNumber();
+        CustomerOrder order = new CustomerOrder(orderNo, customer, command.priority(), command.dueDate(),
+                command.note(), LocalDateTime.now(clock));
+        for (NewOrderLine line : command.lines()) {
+            Product product = products.findById(line.productId())
+                    .orElseThrow(() -> new NotFoundException("Ürün bulunamadı: " + line.productId()));
+            order.addLine(product, line.quantity());
+        }
+        return OrderDetail.from(orders.save(order));
     }
 
     /** "sp-10423", " SP-10423 " ve "10423" girdilerini "SP-10423" biçimine getirir. */

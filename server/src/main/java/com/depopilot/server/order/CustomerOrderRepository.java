@@ -7,6 +7,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Long>,
         JpaSpecificationExecutor<CustomerOrder> {
@@ -20,4 +21,8 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     /** Müşteri ve kalemleri (ürünleriyle) tek sorguda yükler. */
     @EntityGraph(attributePaths = {"customer", "lines", "lines.product"})
     Optional<CustomerOrder> findDetailedByOrderNo(String orderNo);
+
+    /** Sıradaki sipariş numarası (SP- öneki olmadan). */
+    @Query(value = "select nextval('customer_order_no_seq')", nativeQuery = true)
+    long nextOrderNumber();
 }

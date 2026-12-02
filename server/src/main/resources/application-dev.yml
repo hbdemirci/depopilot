@@ -1,0 +1,8 @@
+# Geliştirme profili: seed + sipariş üretici + demo yönetim endpoint'leri (/api/admin/**)
+depopilot:
+  seed:
+    enabled: true
+  simulator:
+    enabled: true
+    interval: PT60S
+    orders-per-tick: 1

@@ -37,3 +37,13 @@ management:
 
 depopilot:
   time-zone: Europe/Istanbul
+  seed:
+    # dev/demo profillerinde açık; açılışta veritabanı boşsa deterministik demo verisi yüklenir
+    enabled: false
+    random-seed: 42
+    demo-user-password: ${DEMO_USER_PASSWORD:}
+  simulator:
+    enabled: false
+    interval: PT60S
+    orders-per-tick: 1
+    random-seed: 7

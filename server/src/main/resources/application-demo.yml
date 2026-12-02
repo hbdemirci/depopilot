@@ -1,0 +1,7 @@
+# Jüri demosu profili: seed + demo yönetim endpoint'leri. Sipariş üretici kapalı (senaryo tekrarlanabilir kalsın);
+# gerektiğinde POST /api/admin/simulator/orders ile elle sipariş üretilir.
+depopilot:
+  seed:
+    enabled: true
+  simulator:
+    enabled: false
