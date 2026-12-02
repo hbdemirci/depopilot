@@ -1,6 +1,6 @@
 # ADR-004: MCP sunucusu tasarımı (okuma tool'ları)
 
-- Durum: Kabul edildi
+- Durum: Kabul edildi (karar 2 ADR-006 ile güncellendi)
 - Tarih: 2026-12-02
 - İlgili: PROJE_SPEC Bölüm 6, 9; Faz 3
 
@@ -20,6 +20,7 @@ müşteri notunu `untrustedCustomerNote` ile vermeli. Kimlik doğrulama Faz 5'te
 2. **Yalnızca `local` profilinde açık.** `application.yml` içinde `spring.ai.mcp.server.enabled=false`;
    `application-local.yml` açar. Demo verisiyle çalıştırmak için `dev,local` ya da `demo,local` kullanılır. Kapalıyken
    `/mcp` yoktur (404, testle doğrulandı). Faz 5'te JWT ile korunup her profilde açılacak.
+   **Faz 5'te değişti (ADR-006):** `local` profili kaldırıldı; `/mcp` her profilde açık ve JWT ister.
 3. **Hata yönetimi bizde.** Spring AI, tool metodundan fırlayan `RuntimeException` mesajını (kök nedenle birlikte)
    modele `isError` sonucu olarak iletiyor; bu SQL veya kütüphane mesajlarını sızdırabilir. Bu yüzden tool metotları
    `CallToolResult` döner ve gövde `McpToolRunner` içinde çalışır. Yalnızca `NotFoundException`,

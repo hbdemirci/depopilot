@@ -18,8 +18,8 @@ Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan. PowerShell'de noktalı `-
 | server'ı çalıştır (8080) | `./mvnw -pl server spring-boot:run` (PostgreSQL gerekir) |
 | server'ı geçici DB ile çalıştır | `./mvnw -pl server spring-boot:test-run` (Docker varsa Testcontainers, yoksa embedded PostgreSQL) |
 | Demo verisiyle çalıştır | `... spring-boot:test-run -Dspring-boot.run.profiles=dev` (seed + üretici + `/api/admin/**`; `demo` profilinde üretici kapalı) |
-| MCP'yi aç (auth yok, Faz 5'e kadar) | profillere `local` ekle: `-Dspring-boot.run.profiles=dev,local` → `http://localhost:8080/mcp` |
-| MCP Inspector | `npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list` |
+| Token al (dev/demo, `.env`'de `DEMO_USER_PASSWORD`) | `curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"username":"mudur","password":"..."}'` → `accessToken` |
+| MCP Inspector | `npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list --header "Authorization: Bearer <token>"` |
 | Optimizasyon benchmark'ı | `./mvnw -pl server test -Pbenchmark` → `eval/results/*.csv` (`@Tag("benchmark")`, normal `verify`'da çalışmaz) |
 | Test DB modunu zorla | `./mvnw verify -Ddepopilot.test.db=testcontainers` (`auto` / `testcontainers` / `embedded`, bkz. ADR-002) |
 | assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run` |
@@ -51,7 +51,8 @@ docker-compose.yml # Altyapı (şimdilik postgres)
 - Ağırlık kg, hacim m³ (`double`); OR-Tools'a giderken gram ve litre olarak `long` (talep yukarı, kapasite aşağı yuvarlanır).
 - OR-Tools araması çözüm sayısıyla durur (deterministik), süre sınırı yalnızca tavan. Planlayıcı transaction dışında çalışır; plan önerisi sipariş/araç durumunu değiştirmez (ADR-005).
 - MCP tool sınıfları ince adaptördür; iş mantığı service katmanında. Her tool başında açık `accessGuard.require(...)` çağrısı.
-- MCP tool'ları `CallToolResult` döner ve gövdeyi `McpToolRunner.run(...)` içinde çalıştırır (ADR-004): modele yalnızca `NotFoundException` / `InvalidInputException` / `AccessDeniedException` mesajları gider. Tarih/enum argümanları `String` alınıp `ToolArguments` ile doğrulanır. Sonuçlar `McpViews` kompakt kayıtlarıdır (≤ 20 kayıt + `hasMore`, `refs`, müşteri notu yalnızca `untrustedCustomerNote`). Yeni tool → `McpServerIntegrationTest`'e ekle.
+- MCP tool'ları `CallToolResult` döner ve gövdeyi `McpToolRunner.run(...)` içinde çalıştırır (ADR-004): modele yalnızca `NotFoundException` / `InvalidInputException` / `AccessDeniedException` mesajları gider. Tarih/enum argümanları `String` alınıp `ToolArguments` ile doğrulanır. Sonuçlar `McpViews` kompakt kayıtlarıdır (≤ 20 kayıt + `hasMore`, `refs`, müşteri notu yalnızca `untrustedCustomerNote`). Gövde `runner.run("tool_adi", AuditArguments.of(...), () -> ...)`; her çağrı audit'e yazılır. Yeni tool → `McpServerIntegrationTest`'e ve rolleriyle `McpAccessMatrixTest.TOOL_ROLES`'a ekle.
+- Güvenlik (ADR-006): `/api/**` ve `/mcp` JWT ister. REST rolleri yalnızca `SecurityConfig` tablosunda (tabloda olmayan istek reddedilir); yeni endpoint → tabloya ve `RestAccessMatrixTest.RULES`'a ekle. Kullanıcı `accessGuard.currentUser()` ile alınır. REST testleri `@WithJwtUser(Role.X)` kullanır. Token süreleri gerçek saattir (`Clock` kuralının tek istisnası).
 - Gizli bilgiler yalnızca `.env`'de; `.env` commit edilmez, `.env.example` güncel tutulur. Loglara kişisel veri veya token yazılmaz.
 - **Sürüm tahmin etme**: Maven Central, npm veya start.spring.io'dan doğrula. Spring Boot 4 starter/test paket adları değişti; yeni bağımlılıkta Initializr çıktısını referans al (bkz. `docs/adr/001-surum-secimi.md`).
 - Spec'te belirsiz nokta → makul karar + `docs/adr/NNN-baslik.md`. Mimariyi kökten değiştirecekse önce sor.

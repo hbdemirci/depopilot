@@ -14,15 +14,16 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 4: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusunun
-okuma tool'ları ve optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark) hazır.
-Planlar bu fazda yalnızca öneri (PROPOSED) olarak kaydedilir; onay akışı Faz 6'da. Ayrıntılı kurulum ve mimari
+Faz 5: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusunun
+okuma tool'ları, optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark), JWT ile
+kimlik doğrulama, rol bazlı yetkilendirme ve audit hazır. Planlar henüz yalnızca öneri (PROPOSED) olarak
+kaydedilir; onay akışı Faz 6'da. Ayrıntılı kurulum ve mimari
 diyagram Faz 10'da bu dosyaya eklenecek.
 
 ## MCP sunucusu
 
-Streamable HTTP, `http://localhost:8080/mcp`. Kimlik doğrulama Faz 5'te gelene kadar yalnızca `local` profilinde
-açıktır (ADR-004).
+Streamable HTTP, `http://localhost:8080/mcp`. Her istek bir JWT ister (`Authorization: Bearer <token>`); token'sız
+istek 401 alır. Her tool kendi rol kontrolünü yapar ve her çağrı audit'e yazılır (ADR-004, ADR-006).
 
 | Tür | Ad |
 |---|---|
@@ -32,9 +33,28 @@ açıktır (ADR-004).
 | Prompt | `daily_briefing`, `plan_city_deliveries(city, date)` |
 
 ```bash
-./mvnw -pl server spring-boot:run -Dspring-boot.run.profiles=dev,local
-npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list
+./mvnw -pl server spring-boot:run -Dspring-boot.run.profiles=dev   # .env içinde DEMO_USER_PASSWORD tanımlı olmalı
+TOKEN=$(curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"mudur","password":"<DEMO_USER_PASSWORD>"}' | jq -r .accessToken)
+npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list \
+  --header "Authorization: Bearer $TOKEN"
 ```
+
+## Güvenlik
+
+- `POST /api/auth/login` → RS256 imzalı JWT (claim'ler: `sub`, `role`, müşteride `customerId`; ömür 8 saat).
+  Açık anahtar `GET /.well-known/jwks.json`. İmza anahtarı `.env`'deki `JWT_PRIVATE_KEY`; boşsa geçici anahtar.
+- `/api/**` ve `/mcp` token ister. REST yetkileri `SecurityConfig`'te tek tabloda; tabloda olmayan istek reddedilir.
+  Müşteri yalnızca kendi siparişini görür.
+- Her MCP tool çağrısı ve resource okuması `audit_log`'a yazılır (kullanıcı, rol, maskelenmiş argümanlar, sonuç,
+  süre). Müdür `GET /api/audit` ile görür.
+
+| Rol | Kullanıcı (demo) | MCP tool'ları |
+|---|---|---|
+| Depo müdürü | `mudur` | hepsi; ayrıca audit ve demo yönetimi |
+| Sevkiyat sorumlusu | `sevkiyat` | hepsi |
+| Toplayıcı | `toplayici1`, `toplayici2` | `find_product`, `depo://layout` |
+| Müşteri | `musteri1` | `get_order_status` (yalnızca kendi siparişleri) |
 
 ## Optimizasyon
 
@@ -65,9 +85,10 @@ Planlar REST ile okunur: `GET /api/plans`, `GET /api/plans/{id}` (duraklar ve ko
 
 ```bash
 ./mvnw -pl server spring-boot:run -Dspring-boot.run.profiles=dev
-curl -X POST localhost:8080/api/admin/demo/reset              # sabit seed'e dön
-curl -X POST "localhost:8080/api/admin/clock/advance?minutes=120"  # simülasyon saatini ileri sar
-curl -X POST "localhost:8080/api/admin/simulator/orders?count=5"   # elle sipariş üret
+# Yönetim endpoint'leri müdür token'ı ister (bkz. Güvenlik)
+curl -X POST localhost:8080/api/admin/demo/reset -H "Authorization: Bearer $TOKEN"     # sabit seed'e dön
+curl -X POST "localhost:8080/api/admin/clock/advance?minutes=120" -H "Authorization: Bearer $TOKEN"
+curl -X POST "localhost:8080/api/admin/simulator/orders?count=5" -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Gereksinimler
