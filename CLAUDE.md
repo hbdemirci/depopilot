@@ -17,6 +17,7 @@ Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan. PowerShell'de noktalı `-
 | Tek test sınıfı | `./mvnw -pl server test -Dtest=HealthEndpointTest` |
 | server'ı çalıştır (8080) | `./mvnw -pl server spring-boot:run` (PostgreSQL gerekir) |
 | server'ı geçici DB ile çalıştır | `./mvnw -pl server spring-boot:test-run` (Docker varsa Testcontainers, yoksa embedded PostgreSQL) |
+| Demo verisiyle çalıştır | `... spring-boot:test-run -Dspring-boot.run.profiles=dev` (seed + üretici + `/api/admin/**`; `demo` profilinde üretici kapalı) |
 | Test DB modunu zorla | `./mvnw verify -Ddepopilot.test.db=testcontainers` (`auto` / `testcontainers` / `embedded`, bkz. ADR-002) |
 | assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run` |
 | PostgreSQL | `docker compose up -d postgres` (önce `.env.example` → `.env`) |
@@ -53,5 +54,6 @@ docker-compose.yml # Altyapı (şimdilik postgres)
 - Hibernate `ddl-auto: validate`: entity eşlemesi Flyway şemasıyla uyuşmazsa uygulama açılmaz.
 - REST: liste endpoint'leri `PageResponse` döner (`page`, `size` ≤ 100), sıralama endpoint başına sabittir. Hatalar Türkçe `ProblemDetail`.
 - Metin arama Türkçe karakter duyarsızdır (`common/TextSearch`); veritabanı locale'ine güvenme.
+- Demo verisi (`simulator/seed`) deterministiktir: tek `Random(seed)`, sabit üretim sırası, tarihler saatin gününe göre. Sabit demo noktaları (`SP-10423`, `B-07-2`, injection notları) `SeedGenerator` sabitlerindedir; seed'i değiştirirsen `SeedGeneratorTest` ve ADR-003'ü güncelle. Seed'li testler `support/SeededIntegrationTest` ile ayrı veritabanında çalışır.
 - Frontend: TypeScript strict, tipli API istemcisi, sunucu durumu TanStack Query ile.
 - Commit'ler küçük ve Conventional Commits formatında (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `ci:`).

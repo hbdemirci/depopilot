@@ -14,7 +14,27 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 0: iskelet. Kurulum, demo kullanıcıları ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
+Faz 2: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi ve sipariş simülatörü hazır. Ayrıntılı
+kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
+
+## Demo verisi
+
+`dev` veya `demo` profiliyle açılışta veritabanı boşsa sabit seed'li demo verisi yüklenir (ADR-003): 200 ürün,
+800 lokasyon, 8 araç, 150 müşteri (İzmir, Manisa, Aydın), 566 sipariş. Demo kullanıcıları (`mudur`, `sevkiyat`,
+`toplayici1`, `toplayici2`, `musteri1`) yalnızca `.env` içinde `DEMO_USER_PASSWORD` tanımlıysa oluşturulur.
+
+| Profil | Seed | Sipariş üretici | `/api/admin/**` |
+|---|---|---|---|
+| (varsayılan) | – | – | – |
+| `dev` | ✓ | ✓ (60 sn'de 1) | ✓ |
+| `demo` | ✓ | – (elle) | ✓ |
+
+```bash
+./mvnw -pl server spring-boot:run -Dspring-boot.run.profiles=dev
+curl -X POST localhost:8080/api/admin/demo/reset              # sabit seed'e dön
+curl -X POST "localhost:8080/api/admin/clock/advance?minutes=120"  # simülasyon saatini ileri sar
+curl -X POST "localhost:8080/api/admin/simulator/orders?count=5"   # elle sipariş üret
+```
 
 ## Gereksinimler
 
