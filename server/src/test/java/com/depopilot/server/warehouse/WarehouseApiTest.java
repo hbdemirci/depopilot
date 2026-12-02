@@ -6,6 +6,7 @@ import com.depopilot.server.catalog.Product;
 import com.depopilot.server.catalog.ProductCategory;
 import com.depopilot.server.support.IntegrationTest;
 import com.depopilot.server.support.TestData;
+import com.depopilot.server.support.WithJwtUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
+@WithJwtUser
 class WarehouseApiTest extends IntegrationTest {
 
     @Autowired

@@ -2,18 +2,12 @@ package com.depopilot.server.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.depopilot.server.simulator.SimulationClock;
+import com.depopilot.server.security.CurrentUser;
+import com.depopilot.server.security.Role;
 import com.depopilot.server.simulator.seed.SeedGenerator;
-import com.depopilot.server.support.TestDatabase;
 import com.jayway.jsonpath.JsonPath;
-import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
-import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
-import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
-import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.GetPromptRequest;
-import io.modelcontextprotocol.spec.McpSchema.Implementation;
-import io.modelcontextprotocol.spec.McpSchema.InitializeResult;
 import io.modelcontextprotocol.spec.McpSchema.Prompt;
 import io.modelcontextprotocol.spec.McpSchema.PromptArgument;
 import io.modelcontextprotocol.spec.McpSchema.ReadResourceRequest;
@@ -21,38 +15,21 @@ import io.modelcontextprotocol.spec.McpSchema.Resource;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
 import io.modelcontextprotocol.spec.McpSchema.TextResourceContents;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.json.JsonContent;
 
 /**
- * MCP sunucusunu gerçek HTTP üzerinden MCP Java SDK istemcisiyle (Spring AI MCP client'ın kullandığı SDK) test eder.
- * Demo seed verisi ayrı bir veritabanına ({@value #DATABASE}) yüklenir. Okuma tool'ları veriyi değiştirmez;
- * {@code propose_shipment_plan} yalnızca PROPOSED plan ekler, sipariş ve araç durumları değişmez.
+ * MCP sunucusunun tool, resource ve prompt'ları; müdür token'ıyla bağlanmış istemciyle. Okuma tool'ları veriyi
+ * değiştirmez; {@code propose_shipment_plan} yalnızca PROPOSED plan ekler, sipariş ve araç durumları değişmez.
+ * Rol bazında erişim {@link McpAccessMatrixTest}'te.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@ActiveProfiles({"demo", "local"})
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class McpServerIntegrationTest {
-
-    static final String DATABASE = "depopilot_mcp";
+class McpServerIntegrationTest extends McpTestSupport {
 
     static final List<String> READ_TOOLS = List.of("get_daily_summary", "find_product", "list_low_stock",
             "get_order_status", "search_orders", "list_vehicles", "get_plan");
@@ -60,48 +37,20 @@ class McpServerIntegrationTest {
     /** Kayıt ekleyen ama onaylanmadıkça hiçbir durumu değiştirmeyen tool'lar. */
     static final List<String> PROPOSAL_TOOLS = List.of("propose_shipment_plan");
 
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        TestDatabase.ConnectionInfo db = TestDatabase.database(DATABASE);
-        registry.add("spring.datasource.url", db::jdbcUrl);
-        registry.add("spring.datasource.username", db::username);
-        registry.add("spring.datasource.password", db::password);
-    }
-
-    @LocalServerPort
-    private int port;
-
-    @Autowired
-    private SimulationClock clock;
-
-    @Autowired
-    private JdbcTemplate jdbc;
-
     private McpSyncClient client;
-    private InitializeResult init;
 
     @BeforeAll
-    void connect() {
-        var transport = HttpClientStreamableHttpTransport.builder("http://localhost:" + port).endpoint("/mcp").build();
-        client = McpClient.sync(transport)
-                .clientInfo(new Implementation("depopilot-test", "1.0.0"))
-                .requestTimeout(Duration.ofSeconds(30))
-                .build();
-        init = client.initialize();
-    }
-
-    @AfterAll
-    void disconnect() {
-        client.closeGracefully();
+    void connectAsManager() {
+        client = connect(new CurrentUser("mcp-test-mudur", Role.MANAGER, null));
     }
 
     @Test
     void serverAdvertisesIdentityInstructionsAndCapabilities() {
-        assertThat(init.serverInfo().name()).isEqualTo("depopilot");
-        assertThat(init.instructions()).contains("untrustedCustomerNote").contains("hesaplama");
-        assertThat(init.capabilities().tools()).isNotNull();
-        assertThat(init.capabilities().resources()).isNotNull();
-        assertThat(init.capabilities().prompts()).isNotNull();
+        assertThat(client.getServerInfo().name()).isEqualTo("depopilot");
+        assertThat(client.getServerInstructions()).contains("untrustedCustomerNote").contains("hesaplama");
+        assertThat(client.getServerCapabilities().tools()).isNotNull();
+        assertThat(client.getServerCapabilities().resources()).isNotNull();
+        assertThat(client.getServerCapabilities().prompts()).isNotNull();
     }
 
     @Test
@@ -358,30 +307,16 @@ class McpServerIntegrationTest {
     }
 
     private String call(String tool, Map<String, Object> arguments) {
-        CallToolResult result = client.callTool(new CallToolRequest(tool, arguments));
-        String text = text(result);
-        assertThat(result.isError()).as("%s hata döndü: %s", tool, text).isNotEqualTo(Boolean.TRUE);
-        return text;
+        return call(client, tool, arguments);
     }
 
     private String callError(String tool, Map<String, Object> arguments) {
-        CallToolResult result = client.callTool(new CallToolRequest(tool, arguments));
-        assertThat(result.isError()).as("%s hata döndürmeliydi", tool).isTrue();
-        return text(result);
-    }
-
-    private static String text(CallToolResult result) {
-        assertThat(result.content()).hasSize(1);
-        return ((TextContent) result.content().getFirst()).text();
+        return callError(client, tool, arguments);
     }
 
     private String promptText(String name, Map<String, Object> arguments) {
         var result = client.getPrompt(new GetPromptRequest(name, arguments));
         return ((TextContent) result.messages().getFirst().content()).text();
-    }
-
-    private static org.springframework.test.json.JsonContentAssert json(String text) {
-        return assertThat(new JsonContent(text));
     }
 
     private static Tool tool(List<Tool> tools, String name) {

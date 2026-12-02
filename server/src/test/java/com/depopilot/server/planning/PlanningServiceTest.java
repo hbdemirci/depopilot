@@ -14,6 +14,7 @@ import com.depopilot.server.simulator.DemoDataService;
 import com.depopilot.server.simulator.SimulationClock;
 import com.depopilot.server.simulator.seed.SeedGenerator;
 import com.depopilot.server.support.SeededIntegrationTest;
+import com.depopilot.server.support.WithJwtUser;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /** Plan önerisi demo verisi üzerinde: aday seçimi, kısıtlar, stok, araç rezervasyonu ve kalıcılık. */
+@WithJwtUser
 class PlanningServiceTest extends SeededIntegrationTest {
 
     private static final String USER = "test-dispatcher";

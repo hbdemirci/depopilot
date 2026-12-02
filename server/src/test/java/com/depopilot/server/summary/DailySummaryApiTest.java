@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.depopilot.server.simulator.DemoDataService;
 import com.depopilot.server.simulator.SimulationClock;
 import com.depopilot.server.support.SeededIntegrationTest;
+import com.depopilot.server.support.WithJwtUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+@WithJwtUser
 class DailySummaryApiTest extends SeededIntegrationTest {
 
     private static final String OPEN = "('NEW','PLANNED','PICKING','PICKED','LOADED','IN_TRANSIT')";

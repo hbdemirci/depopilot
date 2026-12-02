@@ -6,6 +6,7 @@ import com.depopilot.server.catalog.Product;
 import com.depopilot.server.customer.Customer;
 import com.depopilot.server.support.IntegrationTest;
 import com.depopilot.server.support.TestData;
+import com.depopilot.server.support.WithJwtUser;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
+@WithJwtUser
 class OrderApiTest extends IntegrationTest {
 
     private static final LocalDate TOMORROW = LocalDate.of(2031, 5, 2);

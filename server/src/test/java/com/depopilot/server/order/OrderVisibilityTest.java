@@ -7,6 +7,7 @@ import com.depopilot.server.catalog.Product;
 import com.depopilot.server.common.NotFoundException;
 import com.depopilot.server.customer.Customer;
 import com.depopilot.server.security.CurrentUser;
+import com.depopilot.server.security.Role;
 import com.depopilot.server.support.IntegrationTest;
 import com.depopilot.server.support.TestData;
 import java.time.LocalDate;
@@ -54,6 +55,6 @@ class OrderVisibilityTest extends IntegrationTest {
 
     @Test
     void staffSeesAnyOrder() {
-        assertThat(orders.getVisibleOrder("91001", CurrentUser.LOCAL_DEVELOPER).orderNo()).isEqualTo("SP-91001");
+        assertThat(orders.getVisibleOrder("91001", new CurrentUser("mudur", Role.MANAGER, null)).orderNo()).isEqualTo("SP-91001");
     }
 }

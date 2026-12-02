@@ -7,6 +7,7 @@ import com.depopilot.server.security.AppUserRepository;
 import com.depopilot.server.security.Role;
 import com.depopilot.server.simulator.seed.SeedGenerator;
 import com.depopilot.server.support.SeededIntegrationTest;
+import com.depopilot.server.support.WithJwtUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+@WithJwtUser
 class DemoDataIntegrationTest extends SeededIntegrationTest {
 
     /** Seed'in yazdığı tüm iş verisinin özeti; aynı veri → aynı özet. */
