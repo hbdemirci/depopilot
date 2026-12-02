@@ -1,5 +1,6 @@
 package com.depopilot.server.warehouse;
 
+import com.depopilot.server.common.ProductQuantity;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,11 @@ public interface StockRepository extends JpaRepository<Stock, Long>, JpaSpecific
     List<Stock> findWithProductByLocationId(Long locationId);
 
     Optional<Stock> findByProductIdAndLocationId(Long productId, Long locationId);
+
+    /** Ürün başına tüm lokasyonlardaki toplam eldeki stok. */
+    @Query("select new com.depopilot.server.common.ProductQuantity(s.product.id, sum(s.quantity)) from Stock s"
+            + " where s.product.id in :productIds group by s.product.id")
+    List<ProductQuantity> sumOnHandByProduct(Collection<Long> productIds);
 
     /** Toplam stoğu yeniden sipariş seviyesinin altında kalan ürünler (hiç stoğu olmayanlar dahil). */
     @Query("""

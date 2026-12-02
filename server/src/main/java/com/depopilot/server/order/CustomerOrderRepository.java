@@ -1,5 +1,6 @@
 package com.depopilot.server.order;
 
+import com.depopilot.server.common.ProductQuantity;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -41,4 +42,14 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     @EntityGraph(attributePaths = "customer")
     List<CustomerOrder> findByDueDateBeforeAndStatusIn(LocalDate dueDate, Collection<OrderStatus> statuses,
             Pageable pageable);
+
+    /** Planlama adayları: verilen durumda, teslim tarihi en geç {@code dueDate}, verilen şehirlerdeki müşterilerin. */
+    @EntityGraph(attributePaths = {"customer", "lines", "lines.product"})
+    List<CustomerOrder> findByStatusAndDueDateLessThanEqualAndCustomerCityIn(OrderStatus status, LocalDate dueDate,
+            Collection<String> cities);
+
+    /** Verilen durumlardaki siparişlerin ürün başına toplam kalem miktarı. */
+    @Query("select new com.depopilot.server.common.ProductQuantity(l.product.id, sum(l.quantity)) from OrderLine l"
+            + " where l.order.status in :statuses and l.product.id in :productIds group by l.product.id")
+    List<ProductQuantity> sumLineQuantitiesByProduct(Collection<OrderStatus> statuses, Collection<Long> productIds);
 }

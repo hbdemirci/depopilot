@@ -9,4 +9,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long>, JpaSp
 
     @Query("select c.id from Customer c order by c.id")
     List<Long> findAllIds();
+
+    /** Sırasızdır; Türkçe sıralama çağıran tarafta {@code Collator} ile yapılır (veritabanı locale'ine güvenme). */
+    @Query("select distinct c.city from Customer c")
+    List<String> findDistinctCities();
 }
