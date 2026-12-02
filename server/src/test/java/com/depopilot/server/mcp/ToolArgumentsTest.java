@@ -31,6 +31,13 @@ class ToolArgumentsTest {
     }
 
     @Test
+    void requiredDateRejectsBlank() {
+        assertThat(ToolArguments.requiredDate("yarın", TODAY, "deliveryDate")).isEqualTo(TODAY.plusDays(1));
+        assertThatThrownBy(() -> ToolArguments.requiredDate(" ", TODAY, "deliveryDate"))
+                .isInstanceOf(InvalidInputException.class).hasMessage("'deliveryDate' boş olamaz.");
+    }
+
+    @Test
     void enumsAcceptCodeOrTurkishLabel() {
         assertThat(ToolArguments.optionalEnum("new", OrderStatus.class, "durum")).isEqualTo(OrderStatus.NEW);
         assertThat(ToolArguments.optionalEnum("Planlandı", OrderStatus.class, "durum")).isEqualTo(OrderStatus.PLANNED);

@@ -23,6 +23,7 @@ import io.modelcontextprotocol.spec.McpSchema.TextResourceContents;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,8 +44,8 @@ import org.springframework.test.json.JsonContent;
 
 /**
  * MCP sunucusunu gerçek HTTP üzerinden MCP Java SDK istemcisiyle (Spring AI MCP client'ın kullandığı SDK) test eder.
- * Demo seed verisi ayrı bir veritabanına ({@value #DATABASE}) yüklenir; tool'lar yalnızca okuduğu için veri
- * test boyunca değişmez.
+ * Demo seed verisi ayrı bir veritabanına ({@value #DATABASE}) yüklenir. Okuma tool'ları veriyi değiştirmez;
+ * {@code propose_shipment_plan} yalnızca PROPOSED plan ekler, sipariş ve araç durumları değişmez.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ActiveProfiles({"demo", "local"})
@@ -54,7 +55,10 @@ class McpServerIntegrationTest {
     static final String DATABASE = "depopilot_mcp";
 
     static final List<String> READ_TOOLS = List.of("get_daily_summary", "find_product", "list_low_stock",
-            "get_order_status", "search_orders", "list_vehicles");
+            "get_order_status", "search_orders", "list_vehicles", "get_plan");
+
+    /** Kayıt ekleyen ama onaylanmadıkça hiçbir durumu değiştirmeyen tool'lar. */
+    static final List<String> PROPOSAL_TOOLS = List.of("propose_shipment_plan");
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -101,14 +105,15 @@ class McpServerIntegrationTest {
     }
 
     @Test
-    void listsReadToolsWithTurkishDescriptionsAndReadOnlyHints() {
+    void listsToolsWithTurkishDescriptionsAndHints() {
         List<Tool> tools = client.listTools().tools();
 
-        assertThat(tools).extracting(Tool::name).containsExactlyInAnyOrderElementsOf(READ_TOOLS);
+        assertThat(tools).extracting(Tool::name).containsExactlyInAnyOrderElementsOf(allTools());
         assertThat(tools).allSatisfy(tool -> {
             assertThat(tool.description()).contains("kullan");
-            assertThat(tool.annotations().readOnlyHint()).isTrue();
+            assertThat(tool.annotations().readOnlyHint()).isEqualTo(READ_TOOLS.contains(tool.name()));
             assertThat(tool.annotations().destructiveHint()).isFalse();
+            assertThat(tool.annotations().openWorldHint()).isFalse();
             properties(tool).values().forEach(p -> assertThat(p).containsKey("description"));
         });
 
@@ -117,17 +122,30 @@ class McpServerIntegrationTest {
         assertThat(required(search)).isEmpty();
         assertThat(required(tool(tools, "find_product"))).containsExactly("query");
         assertThat(required(tool(tools, "get_order_status"))).containsExactly("orderNo");
+
+        Tool propose = tool(tools, "propose_shipment_plan");
+        assertThat(propose.annotations().idempotentHint()).isFalse();
+        assertThat(propose.description()).contains("ÖNERİR").contains("comparison.summary");
+        assertThat(properties(propose)).containsOnlyKeys("cities", "deliveryDate", "vehicleIds");
+        assertThat(properties(propose).get("cities")).containsEntry("type", "array");
+        assertThat(required(propose)).containsExactlyInAnyOrder("cities", "deliveryDate");
+        assertThat(required(tool(tools, "get_plan"))).containsExactly("planId");
     }
 
     @Test
     void everyToolCanBeCalled() {
-        Map<String, Map<String, Object>> args = Map.of(
-                "get_daily_summary", Map.of(),
-                "find_product", Map.of("query", "kulaklık"),
-                "list_low_stock", Map.of(),
-                "get_order_status", Map.of("orderNo", SeedGenerator.DEMO_ORDER_NO),
-                "search_orders", Map.of(),
-                "list_vehicles", Map.of());
+        String proposed = call("propose_shipment_plan", Map.of("cities", List.of("Aydın"), "deliveryDate", "yarın"));
+        assertThat(proposed).startsWith("{");
+        int planId = JsonPath.read(proposed, "$.planId");
+
+        Map<String, Map<String, Object>> args = new LinkedHashMap<>();
+        args.put("get_daily_summary", Map.of());
+        args.put("find_product", Map.of("query", "kulaklık"));
+        args.put("list_low_stock", Map.of());
+        args.put("get_order_status", Map.of("orderNo", SeedGenerator.DEMO_ORDER_NO));
+        args.put("search_orders", Map.of());
+        args.put("list_vehicles", Map.of());
+        args.put("get_plan", Map.of("planId", planId));
         assertThat(args).containsOnlyKeys(READ_TOOLS);
         args.forEach((tool, arguments) -> assertThat(call(tool, arguments)).startsWith("{"));
     }
@@ -238,6 +256,66 @@ class McpServerIntegrationTest {
     }
 
     @Test
+    void proposedPlanIsSummarizedAndCanBeReadBack() {
+        long newOrdersBefore = countNewOrders();
+        LocalDate tomorrow = clock.today().plusDays(1);
+
+        String text = call("propose_shipment_plan", Map.of("cities", List.of("manisa"), "deliveryDate", "yarın"));
+        var json = json(text);
+        int planId = JsonPath.read(text, "$.planId");
+        json.extractingPath("$.status").isEqualTo("PROPOSED");
+        json.extractingPath("$.statusLabel").isEqualTo("Önerildi");
+        json.extractingPath("$.deliveryDate").isEqualTo(tomorrow.toString());
+        json.extractingPath("$.cities").asArray().containsExactly("Manisa");
+        json.extractingPath("$.comparison.summary").asString().startsWith("Basit plana göre");
+        json.extractingPath("$.message").asString().contains("henüz onaylanmadı");
+        json.extractingPath("$.refs[0].type").isEqualTo("SHIPMENT_PLAN");
+        json.extractingPath("$.refs[0].id").isEqualTo(planId);
+        json.extractingPath("$.vehicles[0].plate").asString().startsWith("35 DP");
+        json.extractingPath("$.vehicles[0].districts").asArray().isNotEmpty();
+        int vehicleCount = JsonPath.read(text, "$.vehicleCount");
+        json.extractingPath("$.vehicles.length()").isEqualTo(vehicleCount);
+        int droppedCount = JsonPath.read(text, "$.dropped.count");
+        json.extractingPath("$.dropped.items.length()").isEqualTo(Math.min(droppedCount, McpToolRunner.MAX_ITEMS));
+        // Koordinat ve durak ayrıntısı modele gitmez; web arayüzü planı refs ile çizer.
+        assertThat(text).doesNotContain("\"lat\"").doesNotContain("\"stops\"");
+        assertThat(countNewOrders()).isEqualTo(newOrdersBefore);
+
+        String read = call("get_plan", Map.of("planId", planId));
+        var readJson = json(read);
+        readJson.extractingPath("$.planId").isEqualTo(planId);
+        readJson.extractingPath("$.status").isEqualTo("PROPOSED");
+        readJson.extractingPath("$.totalKm").isEqualTo(JsonPath.read(text, "$.totalKm"));
+        readJson.extractingPath("$.comparison.summary").isEqualTo(JsonPath.read(text, "$.comparison.summary"));
+        readJson.doesNotHavePath("$.message");
+    }
+
+    /**
+     * MCP SDK argümanları tool gövdesinden önce JSON şemasına göre doğrular; model hatayı görüp düzeltebilir.
+     * Mesajın dili JVM locale'ine bağlı olduğundan yalnızca alan adı kontrol edilir.
+     */
+    @Test
+    void malformedArgumentsAreRejectedBySchemaValidation() {
+        assertThat(callError("propose_shipment_plan", Map.of("cities", "Manisa", "deliveryDate", "yarın")))
+                .contains("/cities");
+        assertThat(callError("propose_shipment_plan", Map.of("cities", List.of("İzmir")))).contains("deliveryDate");
+        assertThat(callError("get_plan", Map.of())).contains("planId");
+    }
+
+    @Test
+    void planErrorsAreTurkishToolErrors() {
+        assertThat(callError("propose_shipment_plan", Map.of("cities", List.of("Ankara"), "deliveryDate", "yarın")))
+                .isEqualTo("Bilinmeyen şehir: 'Ankara'. Geçerli şehirler: Aydın, İzmir, Manisa.");
+        assertThat(callError("propose_shipment_plan", Map.of("cities", List.of("İzmir"), "deliveryDate", "dün")))
+                .startsWith("Teslim tarihi geçmişte olamaz");
+        assertThat(callError("propose_shipment_plan", Map.of("cities", List.of("İzmir"), "deliveryDate", "yarın",
+                "vehicleIds", List.of("35 DP 302")))).isEqualTo("35 DP 302 plakalı araç planlamaya alınamaz: Bakımda.");
+        assertThat(callError("propose_shipment_plan", Map.of("cities", List.of("İzmir"), "deliveryDate", " ")))
+                .isEqualTo("'deliveryDate' boş olamaz.");
+        assertThat(callError("get_plan", Map.of("planId", 999_999))).isEqualTo("Plan bulunamadı: 999999");
+    }
+
+    @Test
     void resourcesDescribeLayoutAndFleet() {
         assertThat(client.listResources().resources()).extracting(Resource::uri)
                 .contains(WarehouseResources.LAYOUT_URI, WarehouseResources.FLEET_URI);
@@ -267,6 +345,16 @@ class McpServerIntegrationTest {
         assertThat(planText).contains("Manisa şehrine 2026-12-03").contains("propose_shipment_plan")
                 .contains("untrustedCustomerNote");
         assertThat(promptText("daily_briefing", Map.of())).contains("get_daily_summary").contains("list_low_stock");
+    }
+
+    private static List<String> allTools() {
+        List<String> all = new ArrayList<>(READ_TOOLS);
+        all.addAll(PROPOSAL_TOOLS);
+        return all;
+    }
+
+    private long countNewOrders() {
+        return jdbc.queryForObject("select count(*) from customer_order where status = 'NEW'", Long.class);
     }
 
     private String call(String tool, Map<String, Object> arguments) {
