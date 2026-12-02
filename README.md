@@ -14,8 +14,24 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 2: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi ve sipariş simülatörü hazır. Ayrıntılı
-kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
+Faz 3: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü ve MCP sunucusunun
+okuma tool'ları hazır. Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
+
+## MCP sunucusu
+
+Streamable HTTP, `http://localhost:8080/mcp`. Kimlik doğrulama Faz 5'te gelene kadar yalnızca `local` profilinde
+açıktır (ADR-004).
+
+| Tür | Ad |
+|---|---|
+| Tool | `get_daily_summary`, `find_product`, `list_low_stock`, `get_order_status`, `search_orders`, `list_vehicles` |
+| Resource | `depo://layout`, `depo://fleet` |
+| Prompt | `daily_briefing`, `plan_city_deliveries(city, date)` |
+
+```bash
+./mvnw -pl server spring-boot:run -Dspring-boot.run.profiles=dev,local
+npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list
+```
 
 ## Demo verisi
 
