@@ -1,0 +1,52 @@
+# DepoPilot
+
+Bir e-ticaret bölge deposu için operasyon platformu. Depo verisi ve operasyonları bir **MCP sunucusu** üzerinden tool olarak açılır; müdür, sevkiyatçı, toplayıcı ve müşteri sistemle Türkçe doğal dille konuşur.
+Temel ilke: **LLM hesap yapmaz, karar vermez, onaylamaz.** Rota, yükleme ve toplama sırası deterministik algoritmalarla hesaplanır; değiştirici işlemler insan onayına düşer; LLM, kullanıcının yetkisinden fazlasına sahip olamaz.
+Tek kişilik yazılım mühendisliği bitirme projesi.
+
+**Detaylı spec: [PROJE_SPEC.md](PROJE_SPEC.md)**. Fazlar (Bölüm 12) sırayla uygulanır. Her fazın başında kısa plan yaz, sonunda testleri çalıştır, özetle, **dur ve onay bekle**.
+
+## Komutlar
+
+Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan.
+
+| İş | Komut |
+|---|---|
+| Backend build + tüm testler | `./mvnw verify` |
+| Tek modül | `./mvnw -pl server verify` |
+| Tek test sınıfı | `./mvnw -pl server test -Dtest=HealthEndpointTest` |
+| server'ı çalıştır (8080) | `./mvnw -pl server spring-boot:run` |
+| assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run` |
+| PostgreSQL | `docker compose up -d postgres` (önce `.env.example` → `.env`) |
+| Web geliştirme (5173) | `cd web && npm ci && npm run dev` |
+| Web build / lint | `cd web && npm run build` / `npm run lint` |
+| Health | `curl http://localhost:8080/actuator/health` |
+
+## Klasör yapısı
+
+```
+pom.xml            # Maven parent (Spring Boot 4.1.3 + Spring AI 2.0.3 BOM)
+server/            # Domain, REST, MCP sunucusu, optimizasyon, simülatör, güvenlik, audit
+  src/main/java/com/depopilot/server/<feature>/   # package-by-feature
+assistant/         # Sohbet servisi: LLM + MCP client (yalnızca MCP üzerinden server'a konuşur)
+web/               # React + Vite + TypeScript (strict)
+eval/              # Değerlendirme veri seti ve sonuçları (Faz 9)
+docs/adr/          # Karar kayıtları (NNN-baslik.md)
+docker-compose.yml # Altyapı (şimdilik postgres)
+```
+
+## Kodlama kuralları
+
+- Kod, sınıf, metot, değişken, tablo ve MCP tool adları **İngilizce**; kullanıcıya görünen metinler, tool açıklamaları ve hata mesajları **Türkçe**.
+- Java 21; DTO'lar `record`; constructor injection; **Lombok yok**.
+- Package-by-feature. `server/.../optimization` **saf Java**dır: Spring/JPA bağımlılığı yok, girdi/çıktı `record`, deterministik.
+- Zaman için daima `Clock` (SimulationClock) bean'i; `LocalDateTime.now()` doğrudan kullanılmaz. Saat dilimi `Europe/Istanbul`.
+- Veritabanı değişiklikleri yalnızca yeni Flyway migration ile; `ddl-auto` kullanılmaz.
+- Ağırlık kg, hacim m³ (`double`); OR-Tools'a giderken gram ve litre olarak `long`.
+- MCP tool sınıfları ince adaptördür; iş mantığı service katmanında. Her tool başında açık `accessGuard.require(...)` çağrısı.
+- Gizli bilgiler yalnızca `.env`'de; `.env` commit edilmez, `.env.example` güncel tutulur. Loglara kişisel veri veya token yazılmaz.
+- **Sürüm tahmin etme**: Maven Central, npm veya start.spring.io'dan doğrula. Spring Boot 4 starter/test paket adları değişti; yeni bağımlılıkta Initializr çıktısını referans al (bkz. `docs/adr/001-surum-secimi.md`).
+- Spec'te belirsiz nokta → makul karar + `docs/adr/NNN-baslik.md`. Mimariyi kökten değiştirecekse önce sor.
+- Test: optimizasyon için unit test, servisler için Testcontainers, MCP tool'ları için MCP client üzerinden test.
+- Frontend: TypeScript strict, tipli API istemcisi, sunucu durumu TanStack Query ile.
+- Commit'ler küçük ve Conventional Commits formatında (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `ci:`).
