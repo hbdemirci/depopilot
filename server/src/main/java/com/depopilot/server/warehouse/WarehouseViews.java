@@ -37,7 +37,7 @@ public final class WarehouseViews {
     }
 
     /** Bir ürünün toplam stoğu ve hangi raflarda kaç adet olduğu. */
-    public record ProductStockView(String sku, String name, ProductCategory category, String categoryLabel,
+    public record ProductStockView(Long id, String sku, String name, ProductCategory category, String categoryLabel,
             int reorderLevel, long totalQuantity, boolean belowReorderLevel, List<StockAtLocation> locations) {
     }
 

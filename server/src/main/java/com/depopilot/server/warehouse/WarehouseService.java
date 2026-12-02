@@ -95,7 +95,7 @@ public class WarehouseService {
                 .map(s -> new StockAtLocation(s.getLocation().getCode(), s.getQuantity()))
                 .toList();
         long total = productStocks.stream().mapToLong(Stock::getQuantity).sum();
-        return new ProductStockView(p.getSku(), p.getName(), p.getCategory(), p.getCategory().label(),
+        return new ProductStockView(p.getId(), p.getSku(), p.getName(), p.getCategory(), p.getCategory().label(),
                 p.getReorderLevel(), total, total < p.getReorderLevel(), at);
     }
 }

@@ -1,6 +1,7 @@
 package com.depopilot.server.order;
 
 import com.depopilot.server.common.Labeled;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -20,6 +21,10 @@ public enum OrderStatus implements Labeled {
     IN_TRANSIT("Yolda"),
     DELIVERED("Teslim edildi"),
     CANCELLED("İptal edildi");
+
+    /** Aktif (teslim edilmemiş, iptal edilmemiş) durumlar, akış sırasıyla. */
+    public static final Set<OrderStatus> OPEN = Collections.unmodifiableSet(
+            EnumSet.of(NEW, PLANNED, PICKING, PICKED, LOADED, IN_TRANSIT));
 
     private final String label;
 

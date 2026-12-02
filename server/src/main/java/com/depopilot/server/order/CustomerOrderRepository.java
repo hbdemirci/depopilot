@@ -1,5 +1,8 @@
 package com.depopilot.server.order;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,4 +28,17 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     /** Sıradaki sipariş numarası (SP- öneki olmadan). */
     @Query(value = "select nextval('customer_order_no_seq')", nativeQuery = true)
     long nextOrderNumber();
+
+    /** Durum başına sipariş sayısı. */
+    @Query("select new com.depopilot.server.order.StatusCount(o.status, count(o)) from CustomerOrder o"
+            + " where o.status in :statuses group by o.status")
+    List<StatusCount> countByStatusIn(Collection<OrderStatus> statuses);
+
+    long countByDueDateAndStatusIn(LocalDate dueDate, Collection<OrderStatus> statuses);
+
+    long countByDueDateBeforeAndStatusIn(LocalDate dueDate, Collection<OrderStatus> statuses);
+
+    @EntityGraph(attributePaths = "customer")
+    List<CustomerOrder> findByDueDateBeforeAndStatusIn(LocalDate dueDate, Collection<OrderStatus> statuses,
+            Pageable pageable);
 }
