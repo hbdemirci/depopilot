@@ -43,6 +43,11 @@
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- MCP sunucusu (Streamable HTTP, /mcp). Sürüm spring-ai-bom'dan. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
         <!-- BCrypt (demo kullanıcı şifreleri). Faz 5'te tam Spring Security eklenecek. -->
         <dependency>
             <groupId>org.springframework.security</groupId>
