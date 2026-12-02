@@ -4,6 +4,7 @@ import com.depopilot.server.common.PageResponse;
 import com.depopilot.server.common.Paging;
 import com.depopilot.server.order.OrderViews.OrderDetail;
 import com.depopilot.server.order.OrderViews.OrderSummary;
+import com.depopilot.server.security.AccessGuard;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,8 +19,11 @@ class OrderController {
 
     private final OrderService orders;
 
-    OrderController(OrderService orders) {
+    private final AccessGuard accessGuard;
+
+    OrderController(OrderService orders, AccessGuard accessGuard) {
         this.orders = orders;
+        this.accessGuard = accessGuard;
     }
 
     @GetMapping
@@ -36,8 +40,9 @@ class OrderController {
         return orders.search(filter, page, size);
     }
 
+    /** Müşteri yalnızca kendi siparişini görür; başkasınınki için de "bulunamadı" döner. */
     @GetMapping("/{orderNo}")
     OrderDetail get(@PathVariable String orderNo) {
-        return orders.getByOrderNo(orderNo);
+        return orders.getVisibleOrder(orderNo, accessGuard.currentUser());
     }
 }

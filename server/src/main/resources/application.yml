@@ -28,8 +28,7 @@ spring:
   ai:
     mcp:
       server:
-        # Kimlik doğrulama Faz 5'te eklenene kadar MCP yalnızca `local` profilinde açık (application-local.yml).
-        enabled: false
+        # /mcp her profilde açık; JWT ister (SecurityConfig). Tool bazında rol kontrolü AccessGuard ile.
         name: depopilot
         version: 0.1.0
         type: sync
@@ -54,6 +53,12 @@ management:
 
 depopilot:
   time-zone: Europe/Istanbul
+  security:
+    jwt:
+      issuer: depopilot
+      ttl: PT8H # bir vardiya
+      # RSA özel anahtarı (PKCS#8, PEM ya da base64) yalnızca .env içinde. Boşsa açılışta geçici anahtar üretilir.
+      private-key: ${JWT_PRIVATE_KEY:}
   seed:
     # dev/demo profillerinde açık; açılışta veritabanı boşsa deterministik demo verisi yüklenir
     enabled: false

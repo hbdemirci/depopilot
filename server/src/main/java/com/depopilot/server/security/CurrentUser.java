@@ -2,14 +2,10 @@ package com.depopilot.server.security;
 
 import java.util.Objects;
 
-/** İsteği yapan kullanıcı. CUSTOMER rolünde {@code customerId} doludur, diğer rollerde boştur. */
+/**
+ * İsteği yapan kullanıcı (JWT'den). CUSTOMER rolünde {@code customerId} doludur, diğer rollerde boştur.
+ */
 public record CurrentUser(String username, Role role, Long customerId) {
-
-    /**
-     * Kimlik doğrulaması henüz olmayan yerel geliştirme kullanıcısı (Faz 3, yalnızca {@code local} profili).
-     * Faz 5'te JWT'den gelen kullanıcı ile değiştirilir.
-     */
-    public static final CurrentUser LOCAL_DEVELOPER = new CurrentUser("local", Role.MANAGER, null);
 
     public CurrentUser {
         Objects.requireNonNull(username, "username");

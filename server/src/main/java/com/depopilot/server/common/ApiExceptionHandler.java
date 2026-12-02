@@ -1,7 +1,11 @@
 package com.depopilot.server.common;
 
 import org.springframework.http.HttpStatus;
+import java.util.stream.Collectors;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -26,6 +30,20 @@ class ApiExceptionHandler {
     ProblemDetail handleMissingParameter(MissingServletRequestParameterException e) {
         return problem(HttpStatus.BAD_REQUEST, "Eksik parametre",
                 "Zorunlu parametre eksik: " + e.getParameterName());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail handleInvalidBody(MethodArgumentNotValidException e) {
+        String detail = e.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .distinct()
+                .collect(Collectors.joining(" "));
+        return problem(HttpStatus.BAD_REQUEST, "Geçersiz istek", detail.isBlank() ? "İstek gövdesi geçersiz." : detail);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail handleUnreadableBody(HttpMessageNotReadableException e) {
+        return problem(HttpStatus.BAD_REQUEST, "Geçersiz istek", "İstek gövdesi okunamadı; geçerli bir JSON gönderin.");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

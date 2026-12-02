@@ -1,7 +1,0 @@
-# Yerel geliştirme: MCP sunucusu kimlik doğrulamasız açık (Faz 3). Yalnızca kendi makinende kullan.
-# Demo verisiyle birlikte: --spring.profiles.active=dev,local
-spring:
-  ai:
-    mcp:
-      server:
-        enabled: true
