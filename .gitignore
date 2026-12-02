@@ -1,0 +1,40 @@
+# --- Gizli bilgiler ---
+.env
+.env.*
+!.env.example
+
+# --- Maven / Java ---
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+HELP.md
+*.log
+hs_err_pid*
+
+# --- Node / web ---
+node_modules/
+web/dist/
+web/coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# --- IDE ---
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+.sts4-cache/
+.apt_generated
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Claude Code yerel ayarları ---
+.claude/settings.local.json
