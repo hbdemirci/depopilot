@@ -6,12 +6,19 @@ import com.depopilot.server.order.OrderStatus;
 import com.depopilot.server.order.OrderViews.OrderDetail;
 import com.depopilot.server.order.OrderViews.OrderSummary;
 import com.depopilot.server.order.StatusCount;
+import com.depopilot.server.optimization.routing.PlanMetrics;
+import com.depopilot.server.planning.PlanProposal;
+import com.depopilot.server.planning.PlanStatus;
+import com.depopilot.server.planning.PlanViews.Comparison;
+import com.depopilot.server.planning.PlanViews.PlanDetail;
+import com.depopilot.server.planning.PlanViews.ShipmentView;
 import com.depopilot.server.summary.DailySummary;
 import com.depopilot.server.warehouse.WarehouseViews.LowStockItem;
 import com.depopilot.server.warehouse.WarehouseViews.ProductStockView;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -121,6 +128,79 @@ public final class McpViews {
         static OrderListEntry from(OrderSummary o) {
             return new OrderListEntry(o.orderNo(), o.status(), o.statusLabel(), o.priorityLabel(), o.dueDate(),
                     o.customerName(), o.district(), o.city());
+        }
+    }
+
+    // ---- propose_shipment_plan, get_plan
+
+    /**
+     * Plan özeti. Farklar ve yüzdeler sunucuda hesaplanmıştır; {@code comparison.summary} aynen aktarılabilir.
+     * Durak/koordinat ayrıntısı modele verilmez; web arayüzü {@code refs} ile planı haritada çizer.
+     */
+    public record PlanResult(long planId, PlanStatus status, String statusLabel, LocalDate deliveryDate,
+            List<String> cities, int orderCount, int stopCount, int vehicleCount, double totalKm,
+            double avgWeightUtilizationPct, double avgVolumeUtilizationPct, PlanComparisonEntry comparison,
+            List<RouteEntry> vehicles, DroppedSummary dropped, String message, List<Ref> refs) {
+
+        static PlanResult from(PlanDetail p, String message) {
+            PlanMetrics m = p.metrics();
+            Comparison c = p.comparison();
+            List<DroppedEntry> dropped = p.droppedOrders().stream()
+                    .map(d -> new DroppedEntry(d.orderNo(), d.reasonLabel())).toList();
+            return new PlanResult(p.id(), p.status(), p.statusLabel(), p.deliveryDate(), p.cities(), p.orderCount(),
+                    p.stopCount(), m.vehicleCount(), m.totalKm(), percent(m.avgWeightUtilization()),
+                    percent(m.avgVolumeUtilization()),
+                    new PlanComparisonEntry(c.baselineVehicleCount(), c.baselineTotalKm(), c.vehicleCountDiff(),
+                            c.totalKmDiffPercent(), c.summary()),
+                    p.shipments().stream().map(RouteEntry::from).toList(),
+                    new DroppedSummary(dropped.size(), dropped.stream().limit(McpToolRunner.MAX_ITEMS).toList(),
+                            dropped.size() > McpToolRunner.MAX_ITEMS),
+                    message, List.of(Ref.plan(p.id())));
+        }
+
+        private static double percent(double ratio) {
+            return Math.round(ratio * 1000) / 10.0;
+        }
+    }
+
+    public record PlanComparisonEntry(int baselineVehicleCount, double baselineTotalKm, int vehicleCountDiff,
+            Double totalKmDiffPercent, String summary) {
+    }
+
+    /** Bir aracın seferi; {@code districts} uğranan ilçeler, rota sırasıyla (art arda tekrarlar birleşik). */
+    public record RouteEntry(String plate, String type, int stopCount, int orderCount, double distanceKm,
+            double weightUtilizationPct, double volumeUtilizationPct, List<String> districts) {
+
+        static RouteEntry from(ShipmentView s) {
+            List<String> districts = new ArrayList<>();
+            for (var stop : s.stops()) {
+                if (districts.isEmpty() || !districts.getLast().equals(stop.district())) {
+                    districts.add(stop.district());
+                }
+            }
+            return new RouteEntry(s.vehicle().plate(), s.vehicle().typeLabel(), s.stopCount(), s.orderCount(),
+                    s.distanceKm(), s.weightUtilizationPct(), s.volumeUtilizationPct(), districts);
+        }
+    }
+
+    public record DroppedSummary(int count, List<DroppedEntry> items, boolean hasMore) {
+    }
+
+    public record DroppedEntry(String orderNo, String reason) {
+    }
+
+    /** Planlanacak sipariş bulunamadığında; plan kaydedilmez. */
+    public record NoPlanResult(String status, List<String> cities, LocalDate deliveryDate, int candidateOrders,
+            int insufficientStockOrders, String message) {
+
+        static NoPlanResult from(PlanProposal p) {
+            String message = p.candidateOrders() == 0
+                    ? "Bu şehirler için teslim tarihi %s veya öncesi olan yeni sipariş yok; plan oluşturulmadı."
+                            .formatted(p.deliveryDate())
+                    : "%d aday siparişin hiçbiri için yeterli stok yok; plan oluşturulmadı."
+                            .formatted(p.candidateOrders());
+            return new NoPlanResult("NO_ORDERS", p.cities(), p.deliveryDate(), p.candidateOrders(),
+                    p.insufficientStockOrders(), message);
         }
     }
 

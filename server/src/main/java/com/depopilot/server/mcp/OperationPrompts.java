@@ -45,8 +45,9 @@ class OperationPrompts {
                 2. list_vehicles ile status=AVAILABLE araçları ve kapasitelerini al.
                 3. propose_shipment_plan ile cities=[%1$s], deliveryDate=%2$s için plan öner. Rota ve yük dağılımını \
                 algoritma hesaplar; sen hesaplama.
-                4. Planın özetini aktar: araç başına durak sayısı, doluluk oranları, toplam km, baseline'a göre \
-                kazanç ve plana alınamayan siparişler. Planın web arayüzünden onaylanması gerektiğini belirt.
+                4. Planın özetini aktar: araç başına durak sayısı, doluluk oranları, toplam km, basit plana göre \
+                kazanç (comparison.summary) ve plana alınamayan siparişler. Gerekirse get_plan ile ayrıntıya bak. \
+                Plan yalnızca bir öneridir; web arayüzünden onaylanması gerektiğini belirt.
                 """.formatted(city, date) + COMMON_RULES;
         return result(city + " teslimat planı", text);
     }

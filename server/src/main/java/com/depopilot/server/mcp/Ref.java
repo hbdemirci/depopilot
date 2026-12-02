@@ -9,7 +9,8 @@ public record Ref(Type type, long id, String key) {
     public enum Type {
         ORDER,
         PRODUCT,
-        VEHICLE
+        VEHICLE,
+        SHIPMENT_PLAN
     }
 
     public static Ref order(long id, String orderNo) {
@@ -22,5 +23,10 @@ public record Ref(Type type, long id, String key) {
 
     public static Ref vehicle(long id, String plate) {
         return new Ref(Type.VEHICLE, id, plate);
+    }
+
+    /** Planın iş anahtarı yoktur; {@code key} yazılmaz. */
+    public static Ref plan(long id) {
+        return new Ref(Type.SHIPMENT_PLAN, id, null);
     }
 }

@@ -63,6 +63,11 @@ final class ToolArguments {
         };
     }
 
+    /** Zorunlu tarih; biçim {@link #optionalDate(String, LocalDate)} ile aynı. */
+    static LocalDate requiredDate(String value, LocalDate today, String name) {
+        return optionalDate(requireText(value, name), today);
+    }
+
     /** Enum değeri: kod adı (NEW) ya da Türkçe etiketi (Yeni), büyük/küçük harf ve Türkçe karakter duyarsız. */
     static <E extends Enum<E> & Labeled> E optionalEnum(String value, Class<E> type, String name) {
         if (!TextSearch.hasText(value)) {
