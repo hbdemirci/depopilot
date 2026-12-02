@@ -14,8 +14,10 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 3: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü ve MCP sunucusunun
-okuma tool'ları hazır. Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
+Faz 4: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusunun
+okuma tool'ları ve optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark) hazır.
+Planlar bu fazda yalnızca öneri (PROPOSED) olarak kaydedilir; onay akışı Faz 6'da. Ayrıntılı kurulum ve mimari
+diyagram Faz 10'da bu dosyaya eklenecek.
 
 ## MCP sunucusu
 
@@ -24,7 +26,8 @@ açıktır (ADR-004).
 
 | Tür | Ad |
 |---|---|
-| Tool | `get_daily_summary`, `find_product`, `list_low_stock`, `get_order_status`, `search_orders`, `list_vehicles` |
+| Tool (okuma) | `get_daily_summary`, `find_product`, `list_low_stock`, `get_order_status`, `search_orders`, `list_vehicles`, `get_plan` |
+| Tool (öneri) | `propose_shipment_plan(cities, deliveryDate, vehicleIds?)`: planı hesaplar ve PROPOSED kaydeder, durum değiştirmez |
 | Resource | `depo://layout`, `depo://fleet` |
 | Prompt | `daily_briefing`, `plan_city_deliveries(city, date)` |
 
@@ -32,6 +35,21 @@ açıktır (ADR-004).
 ./mvnw -pl server spring-boot:run -Dspring-boot.run.profiles=dev,local
 npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list
 ```
+
+## Optimizasyon
+
+Sevkiyat planı OR-Tools (araç rotalama, ağırlık + hacim kapasitesi, rota başına en çok 30 durak) ile hesaplanır ve
+basit bir yöntemle (First Fit + en yakın komşu) karşılaştırılır. Toplama rotası için S-şekli ve en yakın komşu +
+2-opt vardır. Tasarım kararları: [ADR-005](docs/adr/005-optimizasyon-motoru.md).
+
+```bash
+./mvnw -pl server test -Pbenchmark   # eval/results/optimization.csv ve picking.csv üretir (~30 sn)
+```
+
+5 seed ortalamasında OR-Tools, aynı araç sayısıyla basit yönteme göre 50 / 100 / 200 siparişte %36 / %48 / %58 daha
+az km buluyor. 40 noktalı toplamada en yakın komşu + 2-opt, giriş sırasına göre yolu %73 kısaltıyor.
+
+Planlar REST ile okunur: `GET /api/plans`, `GET /api/plans/{id}` (duraklar ve koordinatlarla).
 
 ## Demo verisi
 

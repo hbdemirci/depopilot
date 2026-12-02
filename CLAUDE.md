@@ -20,6 +20,7 @@ Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan. PowerShell'de noktalı `-
 | Demo verisiyle çalıştır | `... spring-boot:test-run -Dspring-boot.run.profiles=dev` (seed + üretici + `/api/admin/**`; `demo` profilinde üretici kapalı) |
 | MCP'yi aç (auth yok, Faz 5'e kadar) | profillere `local` ekle: `-Dspring-boot.run.profiles=dev,local` → `http://localhost:8080/mcp` |
 | MCP Inspector | `npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list` |
+| Optimizasyon benchmark'ı | `./mvnw -pl server test -Pbenchmark` → `eval/results/*.csv` (`@Tag("benchmark")`, normal `verify`'da çalışmaz) |
 | Test DB modunu zorla | `./mvnw verify -Ddepopilot.test.db=testcontainers` (`auto` / `testcontainers` / `embedded`, bkz. ADR-002) |
 | assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run` |
 | PostgreSQL | `docker compose up -d postgres` (önce `.env.example` → `.env`) |
@@ -47,7 +48,8 @@ docker-compose.yml # Altyapı (şimdilik postgres)
 - Package-by-feature. `server/.../optimization` **saf Java**dır: Spring/JPA bağımlılığı yok, girdi/çıktı `record`, deterministik.
 - Zaman için daima `Clock` (SimulationClock) bean'i; `LocalDateTime.now()` doğrudan kullanılmaz. Saat dilimi `Europe/Istanbul`.
 - Veritabanı değişiklikleri yalnızca yeni Flyway migration ile; `ddl-auto` kullanılmaz.
-- Ağırlık kg, hacim m³ (`double`); OR-Tools'a giderken gram ve litre olarak `long`.
+- Ağırlık kg, hacim m³ (`double`); OR-Tools'a giderken gram ve litre olarak `long` (talep yukarı, kapasite aşağı yuvarlanır).
+- OR-Tools araması çözüm sayısıyla durur (deterministik), süre sınırı yalnızca tavan. Planlayıcı transaction dışında çalışır; plan önerisi sipariş/araç durumunu değiştirmez (ADR-005).
 - MCP tool sınıfları ince adaptördür; iş mantığı service katmanında. Her tool başında açık `accessGuard.require(...)` çağrısı.
 - MCP tool'ları `CallToolResult` döner ve gövdeyi `McpToolRunner.run(...)` içinde çalıştırır (ADR-004): modele yalnızca `NotFoundException` / `InvalidInputException` / `AccessDeniedException` mesajları gider. Tarih/enum argümanları `String` alınıp `ToolArguments` ile doğrulanır. Sonuçlar `McpViews` kompakt kayıtlarıdır (≤ 20 kayıt + `hasMore`, `refs`, müşteri notu yalnızca `untrustedCustomerNote`). Yeni tool → `McpServerIntegrationTest`'e ekle.
 - Gizli bilgiler yalnızca `.env`'de; `.env` commit edilmez, `.env.example` güncel tutulur. Loglara kişisel veri veya token yazılmaz.
