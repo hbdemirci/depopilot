@@ -34,25 +34,29 @@ class WarehouseResources {
                     Depo yerleşimi: koridorlar, koridor başına raf ve raf başına seviye sayısı, ölçüler (metre), \
                     lokasyon kodu biçimi ve paketleme istasyonunun konumu.""")
     public String layout() {
-        accessGuard.require(MANAGER, DISPATCHER, PICKER);
-        WarehouseLayout layout = WarehouseLayout.DEFAULT;
-        return runner.toJson(new LayoutResource(layout.aisles(), layout.baysPerAisle(), layout.levelsPerBay(),
-                layout.locationCount(), "<koridor>-<raf, iki hane>-<seviye>; ör. B-07-2 = B koridoru, 7. raf, "
-                        + "2. seviye. Seviye 1 zemin seviyesidir.",
-                layout.aisleSpacingM(), layout.baySpacingM(), layout.widthM(), layout.backAisleY(),
-                new Point(layout.packingStationX(), layout.packingStationY()),
-                "Koridorlara yalnızca ön (y=0) ve arka (y=" + layout.backAisleY()
-                        + ") çapraz koridorlardan girilir. Paketleme istasyonu ön çapraz koridorun ortasındadır."));
+        return runner.resource(LAYOUT_URI, () -> {
+            accessGuard.require(MANAGER, DISPATCHER, PICKER);
+            WarehouseLayout layout = WarehouseLayout.DEFAULT;
+            return new LayoutResource(layout.aisles(), layout.baysPerAisle(), layout.levelsPerBay(),
+                    layout.locationCount(), "<koridor>-<raf, iki hane>-<seviye>; ör. B-07-2 = B koridoru, 7. raf, "
+                            + "2. seviye. Seviye 1 zemin seviyesidir.",
+                    layout.aisleSpacingM(), layout.baySpacingM(), layout.widthM(), layout.backAisleY(),
+                    new Point(layout.packingStationX(), layout.packingStationY()),
+                    "Koridorlara yalnızca ön (y=0) ve arka (y=" + layout.backAisleY()
+                            + ") çapraz koridorlardan girilir. Paketleme istasyonu ön çapraz koridorun ortasındadır.");
+        });
     }
 
     @McpResource(uri = FLEET_URI, name = "depo_fleet", title = "Araç filosu", mimeType = "application/json",
             description = "Araç filosu: plaka, tip, azami yük (kg), azami hacim (m³) ve güncel durum.")
     public String fleet() {
-        accessGuard.require(MANAGER, DISPATCHER);
-        List<VehicleEntry> vehicles = fleet.list(null).stream().map(VehicleEntry::from).toList();
-        return runner.toJson(new FleetResource(vehicles.size(),
-                vehicles.stream().mapToDouble(VehicleEntry::maxWeightKg).sum(),
-                vehicles.stream().mapToDouble(VehicleEntry::maxVolumeM3).sum(), vehicles));
+        return runner.resource(FLEET_URI, () -> {
+            accessGuard.require(MANAGER, DISPATCHER);
+            List<VehicleEntry> vehicles = fleet.list(null).stream().map(VehicleEntry::from).toList();
+            return new FleetResource(vehicles.size(),
+                    vehicles.stream().mapToDouble(VehicleEntry::maxWeightKg).sum(),
+                    vehicles.stream().mapToDouble(VehicleEntry::maxVolumeM3).sum(), vehicles);
+        });
     }
 
     record LayoutResource(List<String> aisles, int baysPerAisle, int levelsPerBay, int locationCount,

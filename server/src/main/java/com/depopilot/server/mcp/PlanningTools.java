@@ -3,6 +3,7 @@ package com.depopilot.server.mcp;
 import static com.depopilot.server.security.Role.DISPATCHER;
 import static com.depopilot.server.security.Role.MANAGER;
 
+import com.depopilot.server.audit.AuditArguments;
 import com.depopilot.server.common.InvalidInputException;
 import com.depopilot.server.mcp.McpViews.NoPlanResult;
 import com.depopilot.server.mcp.McpViews.PlanResult;
@@ -59,7 +60,8 @@ class PlanningTools {
                     İsteğe bağlı: kullanılacak araçların plakaları (ör. "35 DP 101") ya da kimlikleri. \
                     Verilmezse o gün müsait olan tüm araçlar kullanılır.""")
             List<String> vehicleIds) {
-        return runner.run("propose_shipment_plan", () -> {
+        return runner.run("propose_shipment_plan", AuditArguments.of("cities", cities,
+                "deliveryDate", deliveryDate, "vehicleIds", vehicleIds), () -> {
             CurrentUser user = accessGuard.require(MANAGER, DISPATCHER);
             LocalDate date = ToolArguments.requiredDate(deliveryDate, LocalDate.now(clock), "deliveryDate");
             PlanProposal proposal = planning.propose(new ProposePlanCommand(cities, date, vehicleIds),
@@ -80,7 +82,7 @@ class PlanningTools {
     public CallToolResult getPlan(
             @McpToolParam(description = "Plan kimliği (propose_shipment_plan sonucundaki planId), ör. 12")
             Long planId) {
-        return runner.run("get_plan", () -> {
+        return runner.run("get_plan", AuditArguments.of("planId", planId), () -> {
             accessGuard.require(MANAGER, DISPATCHER);
             if (planId == null) {
                 throw new InvalidInputException("'planId' boş olamaz.");

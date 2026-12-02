@@ -4,6 +4,7 @@ import static com.depopilot.server.security.Role.CUSTOMER;
 import static com.depopilot.server.security.Role.DISPATCHER;
 import static com.depopilot.server.security.Role.MANAGER;
 
+import com.depopilot.server.audit.AuditArguments;
 import com.depopilot.server.mcp.McpViews.OrderListEntry;
 import com.depopilot.server.mcp.McpViews.OrderStatusResult;
 import com.depopilot.server.mcp.McpViews.SearchOrdersResult;
@@ -49,7 +50,7 @@ class OrderTools {
     public CallToolResult getOrderStatus(
             @McpToolParam(description = "Sipariş numarası, ör. SP-10423 (yalnızca sayı da kabul edilir: 10423)")
             String orderNo) {
-        return runner.run("get_order_status", () -> {
+        return runner.run("get_order_status", AuditArguments.of("orderNo", orderNo), () -> {
             CurrentUser user = accessGuard.require(MANAGER, DISPATCHER, CUSTOMER);
             String normalized = ToolArguments.orderNo(orderNo);
             return OrderStatusResult.from(orders.getVisibleOrder(normalized, user), LocalDate.now(clock));
@@ -77,7 +78,8 @@ class OrderTools {
             String dueDate,
             @McpToolParam(required = false, description = "Döndürülecek en fazla sipariş sayısı (1-20, varsayılan 20)")
             Integer limit) {
-        return runner.run("search_orders", () -> {
+        return runner.run("search_orders", AuditArguments.of("status", status, "city", city,
+                "district", district, "dueDate", dueDate, "limit", limit), () -> {
             accessGuard.require(MANAGER, DISPATCHER);
             OrderStatus statusFilter = ToolArguments.optionalEnum(status, OrderStatus.class, "durum");
             LocalDate due = ToolArguments.optionalDate(dueDate, LocalDate.now(clock));

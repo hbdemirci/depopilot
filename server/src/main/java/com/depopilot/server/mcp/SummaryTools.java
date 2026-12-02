@@ -3,6 +3,7 @@ package com.depopilot.server.mcp;
 import static com.depopilot.server.security.Role.DISPATCHER;
 import static com.depopilot.server.security.Role.MANAGER;
 
+import com.depopilot.server.audit.AuditArguments;
 import com.depopilot.server.mcp.McpViews.DailySummaryResult;
 import com.depopilot.server.security.AccessGuard;
 import com.depopilot.server.summary.DailySummaryService;
@@ -34,7 +35,7 @@ class SummaryTools {
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true,
                     openWorldHint = false))
     public CallToolResult getDailySummary() {
-        return runner.run("get_daily_summary", () -> {
+        return runner.run("get_daily_summary", AuditArguments.of(), () -> {
             accessGuard.require(MANAGER, DISPATCHER);
             return DailySummaryResult.from(summaries.today());
         });

@@ -3,6 +3,7 @@ package com.depopilot.server.mcp;
 import static com.depopilot.server.security.Role.DISPATCHER;
 import static com.depopilot.server.security.Role.MANAGER;
 
+import com.depopilot.server.audit.AuditArguments;
 import com.depopilot.server.fleet.FleetService;
 import com.depopilot.server.fleet.VehicleStatus;
 import com.depopilot.server.fleet.VehicleView;
@@ -39,7 +40,7 @@ class FleetTools {
             @McpToolParam(required = false, description = """
                     Araç durumu: AVAILABLE (müsait), ON_ROUTE (yolda), MAINTENANCE (bakımda). Boşsa tüm araçlar.""")
             String status) {
-        return runner.run("list_vehicles", () -> {
+        return runner.run("list_vehicles", AuditArguments.of("status", status), () -> {
             accessGuard.require(MANAGER, DISPATCHER);
             VehicleStatus filter = ToolArguments.optionalEnum(status, VehicleStatus.class, "araç durumu");
             List<VehicleView> all = fleet.list(filter);

@@ -4,6 +4,7 @@ import static com.depopilot.server.security.Role.DISPATCHER;
 import static com.depopilot.server.security.Role.MANAGER;
 import static com.depopilot.server.security.Role.PICKER;
 
+import com.depopilot.server.audit.AuditArguments;
 import com.depopilot.server.mcp.McpViews.FindProductResult;
 import com.depopilot.server.mcp.McpViews.LowStockEntry;
 import com.depopilot.server.mcp.McpViews.LowStockResult;
@@ -42,7 +43,7 @@ class InventoryTools {
     public CallToolResult findProduct(
             @McpToolParam(description = "SKU (ör. ELK-1006) ya da ürün adının bir kısmı (ör. kulaklık)")
             String query) {
-        return runner.run("find_product", () -> {
+        return runner.run("find_product", AuditArguments.of("query", query), () -> {
             accessGuard.require(MANAGER, DISPATCHER, PICKER);
             String text = ToolArguments.requireText(query, "query");
             var page = warehouse.productStock(text, null, 0, McpToolRunner.MAX_ITEMS);
@@ -62,7 +63,7 @@ class InventoryTools {
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true,
                     openWorldHint = false))
     public CallToolResult listLowStock() {
-        return runner.run("list_low_stock", () -> {
+        return runner.run("list_low_stock", AuditArguments.of(), () -> {
             accessGuard.require(MANAGER, DISPATCHER);
             List<LowStockItem> all = warehouse.lowStock();
             List<LowStockEntry> items = all.stream().limit(McpToolRunner.MAX_ITEMS).map(LowStockEntry::from)
