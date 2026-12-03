@@ -30,17 +30,17 @@ public final class PlanViews {
 
     /**
      * Plan ayrıntısı. {@code metrics} OR-Tools planı, {@code baselineMetrics} basit yöntemdir; {@code comparison}
-     * farkları sunucuda hesaplanmış olarak taşır (model hesap yapmaz).
+     * farkları sunucuda hesaplanmış olarak taşır (model hesap yapmaz). {@code actionId} planın onay talebidir.
      */
     public record PlanDetail(Long id, PlanStatus status, String statusLabel, LocalDate deliveryDate,
-            List<String> cities, String createdBy, LocalDateTime createdAt, int orderCount, int stopCount,
-            PlanMetrics metrics, PlanMetrics baselineMetrics, Comparison comparison, List<ShipmentView> shipments,
-            List<DroppedOrderView> droppedOrders) {
+            List<String> cities, String createdBy, LocalDateTime createdAt, Long actionId, String approvedBy,
+            int orderCount, int stopCount, PlanMetrics metrics, PlanMetrics baselineMetrics, Comparison comparison,
+            List<ShipmentView> shipments, List<DroppedOrderView> droppedOrders) {
 
-        static PlanDetail from(ShipmentPlan p) {
+        static PlanDetail from(ShipmentPlan p, Long actionId) {
             List<ShipmentView> shipments = p.getShipments().stream().map(ShipmentView::from).toList();
             return new PlanDetail(p.getId(), p.getStatus(), p.getStatus().label(), p.getDeliveryDate(),
-                    p.getCities(), p.getCreatedBy(), p.getCreatedAt(),
+                    p.getCities(), p.getCreatedBy(), p.getCreatedAt(), actionId, p.getApprovedBy(),
                     shipments.stream().mapToInt(ShipmentView::orderCount).sum(),
                     shipments.stream().mapToInt(ShipmentView::stopCount).sum(), p.getMetrics(),
                     p.getBaselineMetrics(), Comparison.of(p.getBaselineMetrics(), p.getMetrics()), shipments,

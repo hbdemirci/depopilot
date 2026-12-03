@@ -2,7 +2,7 @@ package com.depopilot.server.planning;
 
 import com.depopilot.server.common.Labeled;
 
-/** Sevkiyat planı durumu. Faz 4'te planlar yalnızca PROPOSED olarak oluşur; onay/red Faz 6'da. */
+/** Sevkiyat planı durumu: öneri PROPOSED oluşur; onay talebinin kararıyla APPROVED, REJECTED ya da EXPIRED olur. */
 public enum PlanStatus implements Labeled {
     PROPOSED("Önerildi"),
     APPROVED("Onaylandı"),

@@ -1,6 +1,7 @@
 package com.depopilot.server.warehouse;
 
 import com.depopilot.server.common.ProductQuantity;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface StockRepository extends JpaRepository<Stock, Long>, JpaSpecificationExecutor<Stock> {
@@ -25,6 +27,14 @@ public interface StockRepository extends JpaRepository<Stock, Long>, JpaSpecific
     List<Stock> findWithProductByLocationId(Long locationId);
 
     Optional<Stock> findByProductIdAndLocationId(Long productId, Long locationId);
+
+    /**
+     * Ürünlerin tüm raf stoklarını kimlik sırasıyla kilitler. Stoğu değiştiren işlemler (plan onayı,
+     * toplama, düzeltme, iade) satırları hep bu sırayla kilitler; eşzamanlı işlemler birbirini bekler, kilitlenmez.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Stock s where s.product.id in :productIds order by s.id")
+    List<Stock> findForUpdateByProductIds(Collection<Long> productIds);
 
     /** Ürün başına tüm lokasyonlardaki toplam eldeki stok. */
     @Query("select new com.depopilot.server.common.ProductQuantity(s.product.id, sum(s.quantity)) from Stock s"

@@ -1,6 +1,7 @@
 package com.depopilot.server.planning;
 
 import com.depopilot.server.optimization.routing.PlanMetrics;
+import com.depopilot.server.order.CustomerOrder;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -86,6 +87,33 @@ public class ShipmentPlan {
     public Shipment addShipment(Shipment shipment) {
         shipments.add(shipment);
         return shipment;
+    }
+
+    /** Öneriyi onaylar. Siparişlerin ve araçların uygunluğu çağıran tarafta doğrulanır. */
+    void approve(String approvedBy) {
+        requireProposed();
+        this.status = PlanStatus.APPROVED;
+        this.approvedBy = approvedBy;
+    }
+
+    /** Öneri onaylanmadan kapandı (reddedildi ya da süresi doldu). */
+    void close(PlanStatus target) {
+        if (target != PlanStatus.REJECTED && target != PlanStatus.EXPIRED) {
+            throw new IllegalArgumentException("Plan yalnızca reddedilerek ya da süresi dolarak kapanır: " + target);
+        }
+        requireProposed();
+        this.status = target;
+    }
+
+    private void requireProposed() {
+        if (status != PlanStatus.PROPOSED) {
+            throw new IllegalStateException("Plan önerilmiş durumda değil: " + id + " (" + status + ")");
+        }
+    }
+
+    /** Plandaki tüm siparişler, sefer ve durak sırasıyla. */
+    public List<CustomerOrder> orders() {
+        return shipments.stream().flatMap(s -> s.orders().stream()).toList();
     }
 
     public Long getId() {

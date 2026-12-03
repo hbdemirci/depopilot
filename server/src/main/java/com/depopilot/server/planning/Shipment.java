@@ -17,6 +17,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -55,6 +56,12 @@ public class Shipment {
     @OrderBy("sequence")
     private List<ShipmentStop> stops = new ArrayList<>();
 
+    @Column(name = "departed_at")
+    private LocalDateTime departedAt;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
     protected Shipment() {
     }
 
@@ -73,6 +80,29 @@ public class Shipment {
         ShipmentStop stop = new ShipmentStop(this, customer, stops.size() + 1, orders);
         stops.add(stop);
         return stop;
+    }
+
+    /** Sefer depodan çıktı (teslimat simülasyonu). */
+    public void depart(LocalDateTime at) {
+        if (status != ShipmentStatus.PLANNED) {
+            throw new IllegalStateException("Sefer yola çıkmaya hazır değil: " + id + " (" + status + ")");
+        }
+        this.status = ShipmentStatus.IN_TRANSIT;
+        this.departedAt = at;
+    }
+
+    /** Sefer tamamlandı: araç depoya döndü ya da teslim edilecek sipariş kalmadı. */
+    public void complete(LocalDateTime at) {
+        if (status == ShipmentStatus.COMPLETED) {
+            throw new IllegalStateException("Sefer zaten tamamlanmış: " + id);
+        }
+        this.status = ShipmentStatus.COMPLETED;
+        this.completedAt = at;
+    }
+
+    /** Seferdeki siparişler, durak sırasıyla. */
+    public List<CustomerOrder> orders() {
+        return stops.stream().flatMap(st -> st.getOrders().stream()).toList();
     }
 
     public Long getId() {
@@ -105,5 +135,13 @@ public class Shipment {
 
     public List<ShipmentStop> getStops() {
         return Collections.unmodifiableList(stops);
+    }
+
+    public LocalDateTime getDepartedAt() {
+        return departedAt;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
     }
 }
