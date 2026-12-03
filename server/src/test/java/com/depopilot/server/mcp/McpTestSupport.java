@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.depopilot.server.security.CurrentUser;
 import com.depopilot.server.security.JwtTokenService;
+import com.depopilot.server.simulator.DemoDataService;
 import com.depopilot.server.simulator.SimulationClock;
 import com.depopilot.server.support.TestDatabase;
 import io.modelcontextprotocol.client.McpClient;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,8 +34,9 @@ import org.springframework.test.json.JsonContentAssert;
 
 /**
  * MCP sunucusunu gerçek HTTP üzerinden MCP Java SDK istemcisiyle (Spring AI MCP client'ın kullandığı SDK) test eden
- * sınıfların tabanı. Alt sınıflar aynı Spring context'ini ve demo seed'li veritabanını ({@value #DATABASE}) paylaşır.
- * İstemciler gerçek, imzalı JWT ile bağlanır.
+ * sınıfların tabanı. Alt sınıflar aynı Spring context'ini ve demo seed'li veritabanını ({@value #DATABASE}) paylaşır;
+ * her sınıf demo verisini sıfırlayarak başlar (onay ve toplama testleri veriyi değiştirir). Demo kullanıcıları
+ * (toplayici1, toplayici2 ...) {@value #DEMO_PASSWORD} şifresiyle oluşur. İstemciler gerçek, imzalı JWT ile bağlanır.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("demo")
@@ -41,6 +44,7 @@ import org.springframework.test.json.JsonContentAssert;
 abstract class McpTestSupport {
 
     static final String DATABASE = "depopilot_mcp";
+    static final String DEMO_PASSWORD = "test-sifre";
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -48,6 +52,9 @@ abstract class McpTestSupport {
         registry.add("spring.datasource.url", db::jdbcUrl);
         registry.add("spring.datasource.username", db::username);
         registry.add("spring.datasource.password", db::password);
+        registry.add("depopilot.seed.demo-user-password", () -> DEMO_PASSWORD);
+        // Süre dolumu işi testlerde çalışmaz: saat ileri sarılınca testin kendisi karar verir (ApprovalFlowTest).
+        registry.add("depopilot.approval.expiry-check-interval", () -> "PT24H");
     }
 
     @LocalServerPort
@@ -62,7 +69,15 @@ abstract class McpTestSupport {
     @Autowired
     JwtTokenService tokens;
 
+    @Autowired
+    DemoDataService demoData;
+
     private final List<McpSyncClient> clients = new ArrayList<>();
+
+    @BeforeAll
+    void resetDemoData() {
+        demoData.reset();
+    }
 
     /** Kullanıcı adına imzalanmış token ile bağlanmış (initialize edilmiş) istemci. */
     McpSyncClient connect(CurrentUser user) {

@@ -60,12 +60,17 @@ class RestAccessMatrixTest extends IntegrationTest {
         RULES.put("GET /api/plans/{id}", STAFF);
         RULES.put("GET /api/summary/daily", STAFF);
         RULES.put("GET /api/audit", Set.of(MANAGER));
+        RULES.put("GET /api/approvals", Set.of(MANAGER));
+        RULES.put("GET /api/approvals/{id}", Set.of(MANAGER));
+        RULES.put("POST /api/approvals/{id}/approve", Set.of(MANAGER));
+        RULES.put("POST /api/approvals/{id}/reject", Set.of(MANAGER));
         // Yalnızca dev/demo profilinde var; burada müdür için 404, diğerleri için 403.
         RULES.put("POST /api/admin/demo/reset", Set.of(MANAGER));
         RULES.put("GET /api/admin/clock", Set.of(MANAGER));
         RULES.put("POST /api/admin/clock/advance", Set.of(MANAGER));
         RULES.put("POST /api/admin/clock/reset", Set.of(MANAGER));
         RULES.put("POST /api/admin/simulator/orders", Set.of(MANAGER));
+        RULES.put("POST /api/admin/simulator/deliveries", Set.of(MANAGER));
         // Tabloda olmayanlar herkese kapalı.
         RULES.put("GET /api/yok", Set.of());
         RULES.put("POST /api/plans", Set.of());

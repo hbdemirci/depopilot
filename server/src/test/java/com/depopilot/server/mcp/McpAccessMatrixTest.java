@@ -7,6 +7,7 @@ import static com.depopilot.server.security.Role.PICKER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.depopilot.server.approval.ApprovalService;
 import com.depopilot.server.security.CurrentUser;
 import com.depopilot.server.security.Role;
 import com.depopilot.server.simulator.seed.SeedGenerator;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Rol × tool yetki matrisi (spec 6.2, 6.3): her rol her tool'u gerçek JWT ile çağırır. İzinli çağrı sonuç döner,
@@ -41,31 +43,59 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class McpAccessMatrixTest extends McpTestSupport {
 
-    static final Map<String, Set<Role>> TOOL_ROLES = Map.of(
-            "get_daily_summary", Set.of(MANAGER, DISPATCHER),
-            "find_product", Set.of(MANAGER, DISPATCHER, PICKER),
-            "list_low_stock", Set.of(MANAGER, DISPATCHER),
-            "get_order_status", Set.of(MANAGER, DISPATCHER, CUSTOMER),
-            "search_orders", Set.of(MANAGER, DISPATCHER),
-            "list_vehicles", Set.of(MANAGER, DISPATCHER),
-            "get_plan", Set.of(MANAGER, DISPATCHER),
-            "propose_shipment_plan", Set.of(MANAGER, DISPATCHER));
+    static final Map<String, Set<Role>> TOOL_ROLES = Map.ofEntries(
+            Map.entry("get_daily_summary", Set.of(MANAGER, DISPATCHER)),
+            Map.entry("find_product", Set.of(MANAGER, DISPATCHER, PICKER)),
+            Map.entry("list_low_stock", Set.of(MANAGER, DISPATCHER)),
+            Map.entry("get_order_status", Set.of(MANAGER, DISPATCHER, CUSTOMER)),
+            Map.entry("search_orders", Set.of(MANAGER, DISPATCHER)),
+            Map.entry("list_vehicles", Set.of(MANAGER, DISPATCHER)),
+            Map.entry("get_plan", Set.of(MANAGER, DISPATCHER)),
+            Map.entry("get_my_pick_tasks", Set.of(PICKER)),
+            Map.entry("propose_shipment_plan", Set.of(MANAGER, DISPATCHER)),
+            Map.entry("request_stock_adjustment", Set.of(MANAGER, DISPATCHER)),
+            Map.entry("request_order_cancellation", Set.of(MANAGER, DISPATCHER, CUSTOMER)),
+            Map.entry("complete_pick_task", Set.of(PICKER)));
 
     static final Map<String, Set<Role>> RESOURCE_ROLES = Map.of(
             WarehouseResources.LAYOUT_URI, Set.of(MANAGER, DISPATCHER, PICKER),
             WarehouseResources.FLEET_URI, Set.of(MANAGER, DISPATCHER));
 
+    @Autowired
+    private ApprovalService approvals;
+
     private final Map<Role, McpSyncClient> clients = new EnumMap<>(Role.class);
     private int planId;
+    private long pickTaskId;
+    private String stockSku;
+    private String stockLocation;
 
+    /**
+     * Her rol için istemci; toplayıcı rolündeki matris kullanıcısı veritabanına eklenir ve onaylanan bir planın ilk
+     * toplama listesi ona atanır (yük eşitken kullanıcı adı sırası: matris-picker, toplayici1, toplayici2).
+     */
     @BeforeAll
     void connectEveryRole() {
         for (Role role : Role.values()) {
             clients.put(role, connect(user(role)));
         }
+        jdbc.update("insert into app_user(username, password_hash, full_name, role) values (?, 'yok', ?, 'PICKER')",
+                user(PICKER).username(), "Matris Toplayıcı");
         String plan = call(clients.get(MANAGER), "propose_shipment_plan",
                 Map.of("cities", List.of("Aydın"), "deliveryDate", "yarın"));
         planId = JsonPath.read(plan, "$.planId");
+        approvals.approve(((Number) JsonPath.read(plan, "$.actionId")).longValue(),
+                new CurrentUser("matris-onaylayan", MANAGER, null));
+        pickTaskId = jdbc.queryForObject("""
+                select t.id from pick_task t join pick_list l on l.id = t.pick_list_id join app_user u on u.id = l.picker_id
+                where u.username = ? and t.status = 'TODO' order by t.sequence limit 1
+                """, Long.class, user(PICKER).username());
+        Map<String, Object> stock = jdbc.queryForMap("""
+                select p.sku, l.code from stock s join product p on p.id = s.product_id
+                join location l on l.id = s.location_id where s.quantity > 0 order by s.id limit 1
+                """);
+        stockSku = (String) stock.get("sku");
+        stockLocation = (String) stock.get("code");
     }
 
     @Test
@@ -171,6 +201,11 @@ class McpAccessMatrixTest extends McpTestSupport {
             case "get_order_status" -> Map.of("orderNo", SeedGenerator.DEMO_ORDER_NO);
             case "get_plan" -> Map.of("planId", planId);
             case "propose_shipment_plan" -> Map.of("cities", List.of("Aydın"), "deliveryDate", "yarın");
+            case "request_stock_adjustment" -> Map.of("sku", stockSku, "locationCode", stockLocation, "delta", 1,
+                    "reason", "Sayım farkı");
+            case "request_order_cancellation" -> Map.of("orderNo", SeedGenerator.DEMO_ORDER_NO,
+                    "reason", "Müşteri vazgeçti");
+            case "complete_pick_task" -> Map.of("taskId", pickTaskId);
             default -> Map.of();
         };
     }

@@ -21,5 +21,7 @@ public abstract class IntegrationTest {
         registry.add("spring.datasource.url", db::jdbcUrl);
         registry.add("spring.datasource.username", db::username);
         registry.add("spring.datasource.password", db::password);
+        // Süre dolumu işi testlerde çalışmaz: saat ileri sarılınca testin kendisi karar verir (ApprovalFlowTest).
+        registry.add("depopilot.approval.expiry-check-interval", () -> "PT24H");
     }
 }

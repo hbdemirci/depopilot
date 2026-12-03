@@ -3,6 +3,9 @@ package com.depopilot.server.planning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.depopilot.server.approval.ApprovalService;
+import com.depopilot.server.approval.Requester;
+import com.depopilot.server.audit.AuditChannel;
 import com.depopilot.server.common.InvalidInputException;
 import com.depopilot.server.common.NotFoundException;
 import com.depopilot.server.planning.PlanViews.DroppedOrderView;
@@ -10,6 +13,8 @@ import com.depopilot.server.planning.PlanViews.OrderRef;
 import com.depopilot.server.planning.PlanViews.PlanDetail;
 import com.depopilot.server.planning.PlanViews.ShipmentView;
 import com.depopilot.server.planning.PlanViews.StopView;
+import com.depopilot.server.security.CurrentUser;
+import com.depopilot.server.security.Role;
 import com.depopilot.server.simulator.DemoDataService;
 import com.depopilot.server.simulator.SimulationClock;
 import com.depopilot.server.simulator.seed.SeedGenerator;
@@ -31,12 +36,17 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 class PlanningServiceTest extends SeededIntegrationTest {
 
     private static final String USER = "test-dispatcher";
+    private static final Requester REQUESTER = new Requester(USER, Role.DISPATCHER, AuditChannel.MCP);
+    private static final CurrentUser MANAGER = new CurrentUser("mudur", Role.MANAGER, null);
 
     @Autowired
     private PlanningService planning;
 
     @Autowired
     private DemoDataService demoData;
+
+    @Autowired
+    private ApprovalService approvals;
 
     @Autowired
     private SimulationClock clock;
@@ -160,8 +170,8 @@ class PlanningServiceTest extends SeededIntegrationTest {
         PlanDetail plan = propose(List.of("Manisa"), tomorrow, List.of("35dp101", String.valueOf(vanId))).plan();
         assertThat(plan.shipments()).extracting(s -> s.vehicle().plate()).isSubsetOf("35 DP 101", "35 DP 102");
 
-        // Onaylanmış bir plandaki araç aynı gün için başka plana alınamaz (onay akışı Faz 6'da).
-        jdbc.update("update shipment_plan set status = 'APPROVED' where id = ?", plan.id());
+        // Onaylanmış bir plandaki araç aynı gün için başka plana alınamaz.
+        approvals.approve(plan.actionId(), MANAGER);
         String reserved = plan.shipments().getFirst().vehicle().plate();
         assertThatThrownBy(() -> propose(List.of("İzmir"), tomorrow, List.of(reserved)))
                 .isInstanceOf(InvalidInputException.class)
@@ -229,7 +239,7 @@ class PlanningServiceTest extends SeededIntegrationTest {
     }
 
     private PlanProposal propose(List<String> cities, LocalDate date, List<String> vehicles) {
-        return planning.propose(new ProposePlanCommand(cities, date, vehicles), USER);
+        return planning.propose(new ProposePlanCommand(cities, date, vehicles), REQUESTER);
     }
 
     private long countNewOrders() {

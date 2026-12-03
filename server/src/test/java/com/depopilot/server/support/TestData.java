@@ -13,6 +13,9 @@ import com.depopilot.server.order.CustomerOrder;
 import com.depopilot.server.order.CustomerOrderRepository;
 import com.depopilot.server.order.OrderPriority;
 import com.depopilot.server.order.OrderStatus;
+import com.depopilot.server.security.AppUser;
+import com.depopilot.server.security.AppUserRepository;
+import com.depopilot.server.security.Role;
 import com.depopilot.server.warehouse.Location;
 import com.depopilot.server.warehouse.LocationRepository;
 import com.depopilot.server.warehouse.Stock;
@@ -33,15 +36,23 @@ public class TestData {
     private final CustomerRepository customers;
     private final CustomerOrderRepository orders;
     private final VehicleRepository vehicles;
+    private final AppUserRepository users;
 
     public TestData(ProductRepository products, LocationRepository locations, StockRepository stocks,
-            CustomerRepository customers, CustomerOrderRepository orders, VehicleRepository vehicles) {
+            CustomerRepository customers, CustomerOrderRepository orders, VehicleRepository vehicles,
+            AppUserRepository users) {
         this.products = products;
         this.locations = locations;
         this.stocks = stocks;
         this.customers = customers;
         this.orders = orders;
         this.vehicles = vehicles;
+        this.users = users;
+    }
+
+    /** Giriş yapamayan (geçersiz şifre özetli) test kullanıcısı; ör. toplama listesi atanacak toplayıcı. */
+    public AppUser user(String username, Role role) {
+        return users.save(new AppUser(username, "test-hash-yok", username, role, null));
     }
 
     public Product product(String sku, String name, ProductCategory category, int reorderLevel) {

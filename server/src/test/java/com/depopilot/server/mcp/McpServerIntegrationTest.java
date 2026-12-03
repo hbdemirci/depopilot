@@ -26,16 +26,21 @@ import org.junit.jupiter.api.Test;
 
 /**
  * MCP sunucusunun tool, resource ve prompt'ları; müdür token'ıyla bağlanmış istemciyle. Okuma tool'ları veriyi
- * değiştirmez; {@code propose_shipment_plan} yalnızca PROPOSED plan ekler, sipariş ve araç durumları değişmez.
- * Rol bazında erişim {@link McpAccessMatrixTest}'te.
+ * değiştirmez; aksiyon tool'ları yalnızca onay talebi (ve PROPOSED plan) ekler, sipariş, stok ve araç durumları
+ * onaya kadar değişmez. Rol bazında erişim {@link McpAccessMatrixTest}'te, onay sonrası akış
+ * {@link FulfillmentFlowTest}'te.
  */
 class McpServerIntegrationTest extends McpTestSupport {
 
     static final List<String> READ_TOOLS = List.of("get_daily_summary", "find_product", "list_low_stock",
-            "get_order_status", "search_orders", "list_vehicles", "get_plan");
+            "get_order_status", "search_orders", "list_vehicles", "get_plan", "get_my_pick_tasks");
 
-    /** Kayıt ekleyen ama onaylanmadıkça hiçbir durumu değiştirmeyen tool'lar. */
-    static final List<String> PROPOSAL_TOOLS = List.of("propose_shipment_plan");
+    /**
+     * Veri yazan tool'lar: üçü yalnızca onay talebi açar (onaylanmadıkça hiçbir durum değişmez); complete_pick_task
+     * düşük riskli doğrudan işlemdir (spec 6.3).
+     */
+    static final List<String> ACTION_TOOLS = List.of("propose_shipment_plan", "request_stock_adjustment",
+            "request_order_cancellation", "complete_pick_task");
 
     private McpSyncClient client;
 
@@ -79,6 +84,14 @@ class McpServerIntegrationTest extends McpTestSupport {
         assertThat(properties(propose).get("cities")).containsEntry("type", "array");
         assertThat(required(propose)).containsExactlyInAnyOrder("cities", "deliveryDate");
         assertThat(required(tool(tools, "get_plan"))).containsExactly("planId");
+
+        assertThat(required(tool(tools, "request_stock_adjustment")))
+                .containsExactlyInAnyOrder("sku", "locationCode", "delta", "reason");
+        assertThat(required(tool(tools, "request_order_cancellation"))).containsExactlyInAnyOrder("orderNo", "reason");
+        assertThat(required(tool(tools, "complete_pick_task"))).containsExactly("taskId");
+        assertThat(properties(tool(tools, "get_my_pick_tasks"))).isEmpty();
+        // Onay veren tool yoktur (spec 6.3): onay yalnızca REST'te, müdür rolüyle.
+        assertThat(tools).extracting(Tool::name).noneMatch(name -> name.contains("approve") || name.contains("reject"));
     }
 
     @Test
@@ -95,8 +108,11 @@ class McpServerIntegrationTest extends McpTestSupport {
         args.put("search_orders", Map.of());
         args.put("list_vehicles", Map.of());
         args.put("get_plan", Map.of("planId", planId));
+        args.put("get_my_pick_tasks", Map.of());
         assertThat(args).containsOnlyKeys(READ_TOOLS);
-        args.forEach((tool, arguments) -> assertThat(call(tool, arguments)).startsWith("{"));
+        McpSyncClient picker = connect(new CurrentUser("toplayici1", Role.PICKER, null));
+        args.forEach((tool, arguments) -> assertThat(McpTestSupport.call(
+                tool.equals("get_my_pick_tasks") ? picker : client, tool, arguments)).startsWith("{"));
     }
 
     @Test
@@ -212,14 +228,21 @@ class McpServerIntegrationTest extends McpTestSupport {
         String text = call("propose_shipment_plan", Map.of("cities", List.of("manisa"), "deliveryDate", "yarın"));
         var json = json(text);
         int planId = JsonPath.read(text, "$.planId");
-        json.extractingPath("$.status").isEqualTo("PROPOSED");
-        json.extractingPath("$.statusLabel").isEqualTo("Önerildi");
+        int actionId = JsonPath.read(text, "$.actionId");
+        json.extractingPath("$.status").isEqualTo("PENDING_APPROVAL");
+        json.extractingPath("$.planStatus").isEqualTo("PROPOSED");
+        json.extractingPath("$.planStatusLabel").isEqualTo("Önerildi");
+        json.doesNotHavePath("$.approvedBy");
         json.extractingPath("$.deliveryDate").isEqualTo(tomorrow.toString());
         json.extractingPath("$.cities").asArray().containsExactly("Manisa");
         json.extractingPath("$.comparison.summary").asString().startsWith("Basit plana göre");
-        json.extractingPath("$.message").asString().contains("henüz onaylanmadı");
+        json.extractingPath("$.message").asString().contains("onayını bekliyor");
         json.extractingPath("$.refs[0].type").isEqualTo("SHIPMENT_PLAN");
         json.extractingPath("$.refs[0].id").isEqualTo(planId);
+        json.extractingPath("$.refs[1].type").isEqualTo("PENDING_ACTION");
+        json.extractingPath("$.refs[1].id").isEqualTo(actionId);
+        assertThat(jdbc.queryForObject("select summary from pending_action where id = ?", String.class, actionId))
+                .startsWith("Sevkiyat planı #" + planId + " — Manisa");
         json.extractingPath("$.vehicles[0].plate").asString().startsWith("35 DP");
         json.extractingPath("$.vehicles[0].districts").asArray().isNotEmpty();
         int vehicleCount = JsonPath.read(text, "$.vehicleCount");
@@ -233,7 +256,9 @@ class McpServerIntegrationTest extends McpTestSupport {
         String read = call("get_plan", Map.of("planId", planId));
         var readJson = json(read);
         readJson.extractingPath("$.planId").isEqualTo(planId);
-        readJson.extractingPath("$.status").isEqualTo("PROPOSED");
+        readJson.doesNotHavePath("$.status");
+        readJson.extractingPath("$.planStatus").isEqualTo("PROPOSED");
+        readJson.extractingPath("$.actionId").isEqualTo(actionId);
         readJson.extractingPath("$.totalKm").isEqualTo(JsonPath.read(text, "$.totalKm"));
         readJson.extractingPath("$.comparison.summary").isEqualTo(JsonPath.read(text, "$.comparison.summary"));
         readJson.doesNotHavePath("$.message");
@@ -298,7 +323,7 @@ class McpServerIntegrationTest extends McpTestSupport {
 
     private static List<String> allTools() {
         List<String> all = new ArrayList<>(READ_TOOLS);
-        all.addAll(PROPOSAL_TOOLS);
+        all.addAll(ACTION_TOOLS);
         return all;
     }
 
