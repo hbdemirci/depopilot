@@ -14,11 +14,11 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 6: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusu,
+Faz 7: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusu,
 optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark), JWT ile kimlik doğrulama,
-rol bazlı yetkilendirme, audit, **onay akışı** (plan onayı, stok düzeltme, sipariş iptali), **toplama listeleri** ve
-teslimat simülasyonu hazır. Sırada assistant servisi (Faz 7). Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu
-dosyaya eklenecek.
+rol bazlı yetkilendirme, audit, **onay akışı** (plan onayı, stok düzeltme, sipariş iptali), **toplama listeleri**,
+teslimat simülasyonu ve **sohbet asistanı** (kullanıcının token'ıyla MCP) hazır. Sırada web arayüzü (Faz 8).
+Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
 
 ## MCP sunucusu
 
@@ -79,6 +79,31 @@ curl -s -X POST localhost:8080/api/approvals/12/reject -H "Authorization: Bearer
 hiçbir şey değişmez. 24 saat (simülasyon saati) içinde karar verilmeyen talep `EXPIRED` olur. Toplayıcı görevi
 tamamlayınca `PICK` hareketi yazılır; sipariş ilk görevde PICKING, son görevde PICKED olur. Teslimat simülasyonu
 toplanan siparişleri yükler, teslim günü 09:00'da yola çıkarır ve tahmini varışa göre teslim eder.
+
+## Sohbet asistanı
+
+`POST http://localhost:8081/api/chat`, gövde `{conversationId?, message}` → `{conversationId, reply, attachments}`.
+Asistan sunucuya yalnızca MCP üzerinden ve **isteği yapan kullanıcının token'ıyla** bağlanır; kendine ait yetkili
+hesabı yoktur (ADR-008). Bu yüzden aynı soru farklı rollerde farklı sonuç verir: sevkiyat sorumlusunun plan isteği
+plan ve onay talebi üretir, toplayıcınınki sunucuda reddedilir. `attachments`, çağrılan tool'ların sonuçlarındaki
+kayıt referanslarıdır (`SHIPMENT_PLAN`, `PENDING_ACTION`, `ORDER` …); web arayüzü bunlarla kart çizer.
+
+LLM sağlayıcısı profille seçilir; anahtarlar `.env`'de:
+
+| Profil | Model (varsayılan) | Gerekli |
+|---|---|---|
+| `anthropic` | `claude-opus-5-5` | `ANTHROPIC_API_KEY` |
+| `openai` | `gpt-5-mini` | `OPENAI_API_KEY` |
+| `ollama` | `qwen3:8b` | yerel Ollama (`ollama pull qwen3:8b`) |
+
+```bash
+./mvnw -pl server spring-boot:run -Dspring-boot.run.profiles=dev          # önce sunucu (8080)
+./mvnw -pl assistant spring-boot:run -Dspring-boot.run.profiles=anthropic # sonra asistan (8081)
+curl -s localhost:8081/api/chat -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"message":"Yarın teslim edilecek İzmir siparişlerini planla"}'
+```
+
+Profil verilmezse asistan açılır ama `/api/chat` 503 döner. Konuşma başına son 20 mesaj bellekte tutulur.
 
 ## Optimizasyon
 
@@ -146,4 +171,5 @@ npm run dev                       # http://localhost:5173
 |---|---|---|
 | `server` | 8080 | Domain, REST API (`/api/**`), MCP sunucusu (`/mcp`), optimizasyon, simülatör |
 | `assistant` | 8081 | Sohbet servisi (`POST /api/chat`): LLM + MCP client |
+| `e2e` | – | Uçtan uca testler: gerçek sunucu + asistanın sohbet çekirdeği (betikli model) |
 | `web` | 5173 | React arayüzü: sohbet + harita, onaylar, toplayıcı ekranı |

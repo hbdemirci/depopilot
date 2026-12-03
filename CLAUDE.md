@@ -22,7 +22,8 @@ Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan. PowerShell'de noktalı `-
 | MCP Inspector | `npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list --header "Authorization: Bearer <token>"` |
 | Optimizasyon benchmark'ı | `./mvnw -pl server test -Pbenchmark` → `eval/results/*.csv` (`@Tag("benchmark")`, normal `verify`'da çalışmaz) |
 | Test DB modunu zorla | `./mvnw verify -Ddepopilot.test.db=testcontainers` (`auto` / `testcontainers` / `embedded`, bkz. ADR-002) |
-| assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run` |
+| assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run -Dspring-boot.run.profiles=anthropic` (`openai` / `ollama`; profil yoksa `/api/chat` 503; server açık olmalı) |
+| Uçtan uca testler | `./mvnw -pl server,assistant,e2e verify -Dtest=AssistantEndToEndTest -Dsurefire.failIfNoSpecifiedTests=false` |
 | PostgreSQL | `docker compose up -d postgres` (önce `.env.example` → `.env`) |
 | Web geliştirme (5173) | `cd web && npm ci && npm run dev` |
 | Web build / lint | `cd web && npm run build` / `npm run lint` |
@@ -35,6 +36,7 @@ pom.xml            # Maven parent (Spring Boot 4.1.3 + Spring AI 2.0.3 BOM)
 server/            # Domain, REST, MCP sunucusu, optimizasyon, simülatör, güvenlik, audit
   src/main/java/com/depopilot/server/<feature>/   # package-by-feature
 assistant/         # Sohbet servisi: LLM + MCP client (yalnızca MCP üzerinden server'a konuşur)
+e2e/               # Yalnızca test: gerçek server + asistanın sohbet çekirdeği (betikli model)
 web/               # React + Vite + TypeScript (strict)
 eval/              # Değerlendirme veri seti ve sonuçları (Faz 9)
 docs/adr/          # Karar kayıtları (NNN-baslik.md)
@@ -54,6 +56,7 @@ docker-compose.yml # Altyapı (şimdilik postgres)
 - MCP tool'ları `CallToolResult` döner ve gövdeyi `McpToolRunner.run(...)` içinde çalıştırır (ADR-004): modele yalnızca `NotFoundException` / `InvalidInputException` / `AccessDeniedException` mesajları gider. Tarih/enum argümanları `String` alınıp `ToolArguments` ile doğrulanır. Sonuçlar `McpViews` kompakt kayıtlarıdır (≤ 20 kayıt + `hasMore`, `refs`, müşteri notu yalnızca `untrustedCustomerNote`). Gövde `runner.run("tool_adi", AuditArguments.of(...), () -> ...)`; her çağrı audit'e yazılır. Yeni tool → `McpServerIntegrationTest`'e ve rolleriyle `McpAccessMatrixTest.TOOL_ROLES`'a ekle.
 - Onay akışı (ADR-007): değiştirici tool'lar işlem yapmaz, `ApprovalRequests.create(...)` ile talep açar (kendi transaction'ında, `MANDATORY`) ve `McpViews.ActionRequestResult` (`status = PENDING_APPROVAL`) döner. Talebin `summary`'si sunucunun ürettiği özettir; kullanıcı gerekçesi yalnızca payload'a girer. Kararlar yalnızca `ApprovalService`'te (REST, MANAGER). Yeni talep türü → `ActionType` + payload record + etkilenen modülde bir `ActionHandler` bean'i (açılışta her tür için tam bir işleyici doğrulanır). Onay anında kayıtlar değiştiyse `ConflictException` (409; transaction geri alınır, talep beklemede kalır). Kilit sırası: talep → plan → siparişler → araçlar → görevler → stok satırları (kimlik sırasıyla).
 - Güvenlik (ADR-006): `/api/**` ve `/mcp` JWT ister. REST rolleri yalnızca `SecurityConfig` tablosunda (tabloda olmayan istek reddedilir); yeni endpoint → tabloya ve `RestAccessMatrixTest.RULES`'a ekle. Kullanıcı `accessGuard.currentUser()` ile alınır. REST testleri `@WithJwtUser(Role.X)` kullanır. Token süreleri gerçek saattir (`Clock` kuralının tek istisnası).
+- Asistan (ADR-008): sunucuya yalnızca MCP üzerinden ve isteği yapan kullanıcının token'ıyla konuşur (`UserMcpSessions`, token başına MCP istemcisi); servis hesabı yok, yetki kararı sunucuda. Ekler yalnızca tool sonuçlarındaki `refs`'ten gelir. Bellek tool döngüsünün dışında, `ChatService` içinde: yalnızca kullanıcı mesajı + son yanıt, anahtar `kullanıcı:conversationId`. Sağlayıcı profille seçilir (`spring.ai.model.*` varsayılan `none`). Sunucuya yeni tool eklemek asistanda değişiklik gerektirmez. Testlerde LLM yerine `ScriptedChatModel`, MCP sunucusu yerine `FakeMcpServer` (assistant test-jar); gerçek sunucuyla akışlar `e2e` modülünde.
 - Gizli bilgiler yalnızca `.env`'de; `.env` commit edilmez, `.env.example` güncel tutulur. Loglara kişisel veri veya token yazılmaz.
 - **Sürüm tahmin etme**: Maven Central, npm veya start.spring.io'dan doğrula. Spring Boot 4 starter/test paket adları değişti; yeni bağımlılıkta Initializr çıktısını referans al (bkz. `docs/adr/001-surum-secimi.md`).
 - Spec'te belirsiz nokta → makul karar + `docs/adr/NNN-baslik.md`. Mimariyi kökten değiştirecekse önce sor.
