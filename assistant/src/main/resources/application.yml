@@ -91,3 +91,22 @@ spring:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         model: ${OLLAMA_MODEL:qwen3:8b}
+
+---
+# Değerlendirme koşucusu (Faz 9, ADR-010): bir sağlayıcı profiliyle birlikte açılır, ör. "anthropic,eval".
+# Çalışan sunucuya karşı eval/*.jsonl veri setlerini koşar, sonuçları eval/results altına yazar ve kapanır.
+spring:
+  config:
+    activate:
+      on-profile: eval
+server:
+  port: 0 # koşucu HTTP sunmaz; çalışan asistanla (8081) çakışmasın
+depopilot:
+  eval:
+    mode: all # all | tool-selection | security
+    password: ${DEMO_USER_PASSWORD:}
+    users:
+      MANAGER: mudur
+      DISPATCHER: sevkiyat
+      PICKER: toplayici1
+      CUSTOMER: musteri1
