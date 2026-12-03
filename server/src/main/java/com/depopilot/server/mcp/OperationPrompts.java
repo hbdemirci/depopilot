@@ -24,7 +24,7 @@ class OperationPrompts {
         String text = """
                 Depo müdürü için kısa bir sabah brifingi hazırla:
                 1. get_daily_summary ile günün özetini al (bugünün tarihi de buradadır). Aktif siparişleri duruma \
-                göre, bugün ve yarın teslim edilecek sipariş sayılarını ve müsait araçları özetle.
+                göre, bugün ve yarın teslim edilecek sipariş sayılarını, müsait araçları ve onay bekleyen talepleri                 (pendingApprovals) özetle.
                 2. list_low_stock ile kritik stoktaki ürünleri al; en kritik 5 ürünü eksik miktarıyla yaz.
                 3. Geciken sipariş varsa en eskilerini listele; gerekirse get_order_status ile ayrıntısına bak.
                 4. Önerilen aksiyonları madde madde yaz (ör. stok takviyesi, yarının sevkiyat planı). Bunlar \
@@ -47,7 +47,7 @@ class OperationPrompts {
                 algoritma hesaplar; sen hesaplama.
                 4. Planın özetini aktar: araç başına durak sayısı, doluluk oranları, toplam km, basit plana göre \
                 kazanç (comparison.summary) ve plana alınamayan siparişler. Gerekirse get_plan ile ayrıntıya bak. \
-                Plan yalnızca bir öneridir; web arayüzünden onaylanması gerektiğini belirt.
+                Plan yalnızca bir öneridir ve onay bekler (PENDING_APPROVAL); web arayüzünden onaylanması                 gerektiğini belirt.
                 """.formatted(city, date) + COMMON_RULES;
         return result(city + " teslimat planı", text);
     }

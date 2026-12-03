@@ -3,6 +3,7 @@ package com.depopilot.server.mcp;
 import static com.depopilot.server.security.Role.DISPATCHER;
 import static com.depopilot.server.security.Role.MANAGER;
 
+import com.depopilot.server.approval.Requester;
 import com.depopilot.server.audit.AuditArguments;
 import com.depopilot.server.common.InvalidInputException;
 import com.depopilot.server.mcp.McpViews.NoPlanResult;
@@ -24,8 +25,9 @@ import org.springframework.stereotype.Component;
 @Component
 class PlanningTools {
 
-    static final String PROPOSED_MESSAGE = "Plan önerisi kaydedildi ancak henüz onaylanmadı. Siparişlerin ve "
-            + "araçların durumu değişmedi; kullanıcıya planın yapıldığını değil, önerildiğini söyle.";
+    static final String PROPOSED_MESSAGE = "Plan önerisi kaydedildi ve müdür onayını bekliyor (PENDING_APPROVAL). "
+            + "Siparişlerin ve araçların durumu değişmedi; kullanıcıya planın yapıldığını değil, önerildiğini ve "
+            + "web arayüzünden onaylanması gerektiğini söyle.";
 
     private final McpToolRunner runner;
     private final AccessGuard accessGuard;
@@ -46,9 +48,10 @@ class PlanningTools {
                     durakta birleştirir; araç atamasını ve durak sırasını OR-Tools ile hesaplar ve basit yöntemle \
                     karşılaştırır. "Yarın teslim edilecek İzmir siparişlerini planla", "Manisa için bugünün \
                     sevkiyatını hazırla" gibi isteklerde kullan. Rota veya araç yüklemesini asla kendin oluşturma. \
-                    Sonuç bir öneridir (PROPOSED): onaylanmadan hiçbir sipariş veya araç durumu değişmez, \
-                    kullanıcıya "yapıldı" deme. Karşılaştırma için comparison.summary alanını aynen aktar; \
-                    ayrıntı için get_plan kullan.""",
+                    Sonuç bir öneridir: plan PROPOSED kaydedilir ve müdür onayına düşer (status = \
+                    PENDING_APPROVAL, actionId). Onaylanmadan hiçbir sipariş veya araç durumu değişmez; kullanıcıya \
+                    "yapıldı" deme, "onayınızı bekliyor" de. Karşılaştırma için comparison.summary alanını aynen \
+                    aktar; ayrıntı için get_plan kullan.""",
             annotations = @McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false,
                     openWorldHint = false))
     public CallToolResult proposeShipmentPlan(
@@ -65,14 +68,16 @@ class PlanningTools {
             CurrentUser user = accessGuard.require(MANAGER, DISPATCHER);
             LocalDate date = ToolArguments.requiredDate(deliveryDate, LocalDate.now(clock), "deliveryDate");
             PlanProposal proposal = planning.propose(new ProposePlanCommand(cities, date, vehicleIds),
-                    user.username());
-            return proposal.created() ? PlanResult.from(proposal.plan(), PROPOSED_MESSAGE) : NoPlanResult.from(proposal);
+                    Requester.mcp(user));
+            return proposal.created() ? PlanResult.from(proposal.plan(), true, PROPOSED_MESSAGE)
+                    : NoPlanResult.from(proposal);
         });
     }
 
     @McpTool(name = "get_plan", title = "Sevkiyat planı",
             description = """
-                    Kayıtlı bir sevkiyat planının özetini döner: durumu, araç başına durak ve sipariş sayısı, \
+                    Kayıtlı bir sevkiyat planının özetini döner: durumu (planStatus: önerildi, onaylandı, \
+                    reddedildi, süresi doldu; onaylayan), araç başına durak ve sipariş sayısı, \
                     uğranan ilçeler, km ve doluluk oranları; basit yönteme göre araç ve km farkı (hazır \
                     hesaplanmış; comparison.summary alanını aynen aktar); plana alınamayan siparişler ve nedenleri. \
                     propose_shipment_plan sonucundaki planId ile ya da "12 numaralı planı göster" gibi isteklerde \
@@ -87,7 +92,7 @@ class PlanningTools {
             if (planId == null) {
                 throw new InvalidInputException("'planId' boş olamaz.");
             }
-            return PlanResult.from(planning.get(planId), null);
+            return PlanResult.from(planning.get(planId), false, null);
         });
     }
 }

@@ -10,7 +10,9 @@ public record Ref(Type type, long id, String key) {
         ORDER,
         PRODUCT,
         VEHICLE,
-        SHIPMENT_PLAN
+        SHIPMENT_PLAN,
+        PENDING_ACTION,
+        PICK_LIST
     }
 
     public static Ref order(long id, String orderNo) {
@@ -28,5 +30,14 @@ public record Ref(Type type, long id, String key) {
     /** Planın iş anahtarı yoktur; {@code key} yazılmaz. */
     public static Ref plan(long id) {
         return new Ref(Type.SHIPMENT_PLAN, id, null);
+    }
+
+    /** Onay talebi; web arayüzü onay kartını bununla gösterir. */
+    public static Ref action(long id) {
+        return new Ref(Type.PENDING_ACTION, id, null);
+    }
+
+    public static Ref pickList(long id) {
+        return new Ref(Type.PICK_LIST, id, null);
     }
 }
