@@ -373,6 +373,11 @@ public class PlanningService {
                 .orElseThrow(() -> new NotFoundException("Plan bulunamadı: " + id)));
     }
 
+    /** Plan haritası (GeoJSON): depo, sefer başına rota ve numaralı duraklar. */
+    public PlanGeoJson.FeatureCollection geoJson(long id) {
+        return PlanGeoJson.of(get(id), properties.depotLocation());
+    }
+
     public PageResponse<PlanSummary> list(int page, int size) {
         return readTx.execute(status ->
                 PageResponse.of(plans.findAll(Paging.of(page, size, LIST_SORT)), PlanSummary::from));

@@ -32,4 +32,10 @@ class PlanController {
     PlanDetail get(@PathVariable long id) {
         return planning.get(id);
     }
+
+    /** Harita için GeoJSON (spec 12 / Faz 8). */
+    @GetMapping("/{id}/geojson")
+    PlanGeoJson.FeatureCollection geoJson(@PathVariable long id) {
+        return planning.geoJson(id);
+    }
 }

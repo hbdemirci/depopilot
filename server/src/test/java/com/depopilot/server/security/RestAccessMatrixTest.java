@@ -58,6 +58,9 @@ class RestAccessMatrixTest extends IntegrationTest {
         RULES.put("GET /api/vehicles", STAFF);
         RULES.put("GET /api/plans", STAFF);
         RULES.put("GET /api/plans/{id}", STAFF);
+        RULES.put("GET /api/plans/{id}/geojson", STAFF);
+        RULES.put("GET /api/picking/my-tasks", Set.of(PICKER));
+        RULES.put("POST /api/picking/tasks/{id}/complete", Set.of(PICKER));
         RULES.put("GET /api/summary/daily", STAFF);
         RULES.put("GET /api/audit", Set.of(MANAGER));
         RULES.put("GET /api/approvals", Set.of(MANAGER));

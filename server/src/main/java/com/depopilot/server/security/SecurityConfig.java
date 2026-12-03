@@ -56,6 +56,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/orders", "/api/customers/**", "/api/vehicles/**",
                                 "/api/plans/**", "/api/summary/**")
                         .hasAnyRole(names(MANAGER, DISPATCHER))
+                        // Toplayıcı ekranı: yalnızca kendi görevleri (PickingService)
+                        .requestMatchers(HttpMethod.GET, "/api/picking/my-tasks").hasRole(PICKER.name())
+                        .requestMatchers(HttpMethod.POST, "/api/picking/tasks/*/complete").hasRole(PICKER.name())
                         // Yalnızca müdür
                         .requestMatchers(HttpMethod.GET, "/api/audit/**").hasRole(MANAGER.name())
                         // Onay ve red yalnızca müdür, yalnızca REST (spec 10); MCP'de onay tool'u yoktur
