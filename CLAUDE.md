@@ -23,10 +23,11 @@ Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan. PowerShell'de noktalı `-
 | Optimizasyon benchmark'ı | `./mvnw -pl server test -Pbenchmark` → `eval/results/*.csv` (`@Tag("benchmark")`, normal `verify`'da çalışmaz) |
 | Test DB modunu zorla | `./mvnw verify -Ddepopilot.test.db=testcontainers` (`auto` / `testcontainers` / `embedded`, bkz. ADR-002) |
 | assistant'ı çalıştır (8081) | `./mvnw -pl assistant spring-boot:run -Dspring-boot.run.profiles=anthropic` (`openai` / `ollama`; profil yoksa `/api/chat` 503; server açık olmalı) |
+| assistant'ı LLM'siz demo modeliyle çalıştır (8081) | `./mvnw -pl assistant spring-boot:test-run` (anahtar kelimeli `DemoScript`, yalnızca test kaynakları) |
 | Uçtan uca testler | `./mvnw -pl server,assistant,e2e verify -Dtest=AssistantEndToEndTest -Dsurefire.failIfNoSpecifiedTests=false` |
 | PostgreSQL | `docker compose up -d postgres` (önce `.env.example` → `.env`) |
 | Web geliştirme (5173) | `cd web && npm ci && npm run dev` |
-| Web build / lint | `cd web && npm run build` / `npm run lint` |
+| Web build / lint / test | `cd web && npm run build` / `npm run lint` / `npm test` (Vitest) |
 | Health | `curl http://localhost:8080/actuator/health` |
 
 ## Klasör yapısı
@@ -65,5 +66,5 @@ docker-compose.yml # Altyapı (şimdilik postgres)
 - REST: liste endpoint'leri `PageResponse` döner (`page`, `size` ≤ 100), sıralama endpoint başına sabittir. Hatalar Türkçe `ProblemDetail`.
 - Metin arama Türkçe karakter duyarsızdır (`common/TextSearch`); veritabanı locale'ine güvenme.
 - Demo verisi (`simulator/seed`) deterministiktir: tek `Random(seed)`, sabit üretim sırası, tarihler saatin gününe göre. Sabit demo noktaları (`SP-10423`, `B-07-2`, injection notları) `SeedGenerator` sabitlerindedir; seed'i değiştirirsen `SeedGeneratorTest` ve ADR-003'ü güncelle. Seed'li testler `support/SeededIntegrationTest` ile ayrı veritabanında çalışır.
-- Frontend: TypeScript strict, tipli API istemcisi, sunucu durumu TanStack Query ile.
+- Frontend (ADR-009): TypeScript strict, tipli API istemcisi (`web/src/api`, tipler Java record'larıyla birebir), sunucu durumu TanStack Query ile. Tek origin: Vite proxy `/api/chat` → 8081, diğer `/api` → 8080 (CORS yok). Token `sessionStorage`'da, 401 oturumu kapatır. Menü/sayfa erişimi `web/src/auth/roles.ts` tablosunda; yetki kararı yine sunucuda. Liste filtreleri adres çubuğunda. Testler Vitest + Testing Library, `fetch` `src/test/http.ts` ile taklit edilir; Leaflet testte yer tutucuyla değiştirilir. Etki (`useEffect`) gövdeleri değer döndürmez (süslü parantez).
 - Commit'ler küçük ve Conventional Commits formatında (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `ci:`).

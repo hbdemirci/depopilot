@@ -14,10 +14,11 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 7: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusu,
+Faz 8: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusu,
 optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark), JWT ile kimlik doğrulama,
 rol bazlı yetkilendirme, audit, **onay akışı** (plan onayı, stok düzeltme, sipariş iptali), **toplama listeleri**,
-teslimat simülasyonu ve **sohbet asistanı** (kullanıcının token'ıyla MCP) hazır. Sırada web arayüzü (Faz 8).
+teslimat simülasyonu, **sohbet asistanı** (kullanıcının token'ıyla MCP) ve **web arayüzü** (sohbet + harita, onaylar,
+planlar, toplayıcı ekranı, siparişler, stok, denetim kaydı) hazır. Sırada değerlendirme (Faz 9).
 Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
 
 ## MCP sunucusu
@@ -142,6 +143,32 @@ curl -X POST localhost:8080/api/admin/simulator/deliveries -H "Authorization: Be
 ```
 
 Saat ileri sarılınca teslimat simülasyonu da hemen ilerler (yükleme → yola çıkış → teslim).
+
+## Web arayüzü
+
+`web/` (React + Vite, http://localhost:5173). Tarayıcı iki servise de aynı origin'den konuşur: Vite proxy'si
+`/api/chat` isteklerini asistana (8081), diğer `/api` isteklerini sunucuya (8080) iletir (ADR-009).
+
+| Sayfa | Roller | İçerik |
+|---|---|---|
+| `/chat` | hepsi | Solda sohbet; sağda (müdür, sevkiyat) plan haritası. Plan ekinde metrik kartı, onay ekinde müdüre Onayla/Reddet |
+| `/approvals` | müdür | Bekleyen ve geçmiş onay talepleri |
+| `/plans`, `/plans/{id}` | müdür, sevkiyat | Plan listesi; detayda harita, seferler, plana alınamayanlar |
+| `/picker` | toplayıcı | Telefon ekranı: sıradaki raf, ürün, adet ve "Toplandı" |
+| `/orders`, `/stock` | müdür, sevkiyat (stok: toplayıcı da) | Filtreli tablolar |
+| `/audit` | müdür | Denetim kaydı |
+
+LLM anahtarı olmadan denemek için asistan, demo cümlelerini gerçek tool çağrılarına çeviren betikli modelle açılabilir
+(yalnızca test kaynaklarında; dil anlamaz):
+
+```bash
+./mvnw -pl server spring-boot:test-run -Dspring-boot.run.profiles=demo  # 8080, .env'de DEMO_USER_PASSWORD
+./mvnw -pl assistant spring-boot:test-run                                 # 8081, demo modeli
+cd web && npm run dev                                                     # 5173
+```
+
+Gerçek modelle: asistanı `spring-boot:run -Dspring-boot.run.profiles=anthropic` (ya da `openai` / `ollama`) ile
+başlatın. Web testleri: `cd web && npm test`.
 
 ## Gereksinimler
 
