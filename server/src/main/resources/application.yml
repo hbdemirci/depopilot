@@ -64,6 +64,10 @@ depopilot:
     enabled: false
     random-seed: 42
     demo-user-password: ${DEMO_USER_PASSWORD:}
+  # Onay akışı (spec 10, ADR-007): karar verilmeyen talep, simülasyon saatiyle ttl sonunda EXPIRED olur
+  approval:
+    ttl: PT24H
+    expiry-check-interval: PT1M
   simulator:
     enabled: false
     interval: PT60S

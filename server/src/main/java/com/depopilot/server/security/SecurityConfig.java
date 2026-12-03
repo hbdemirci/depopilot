@@ -58,6 +58,10 @@ class SecurityConfig {
                         .hasAnyRole(names(MANAGER, DISPATCHER))
                         // Yalnızca müdür
                         .requestMatchers(HttpMethod.GET, "/api/audit/**").hasRole(MANAGER.name())
+                        // Onay ve red yalnızca müdür, yalnızca REST (spec 10); MCP'de onay tool'u yoktur
+                        .requestMatchers(HttpMethod.GET, "/api/approvals", "/api/approvals/*").hasRole(MANAGER.name())
+                        .requestMatchers(HttpMethod.POST, "/api/approvals/*/approve", "/api/approvals/*/reject")
+                        .hasRole(MANAGER.name())
                         .requestMatchers("/api/admin/**").hasRole(MANAGER.name())
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth

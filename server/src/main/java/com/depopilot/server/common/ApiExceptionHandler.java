@@ -20,6 +20,11 @@ class ApiExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Kayıt bulunamadı", e.getMessage());
     }
 
+    @ExceptionHandler(ConflictException.class)
+    ProblemDetail handleConflict(ConflictException e) {
+        return problem(HttpStatus.CONFLICT, "İşlem yapılamadı", e.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return problem(HttpStatus.BAD_REQUEST, "Geçersiz parametre",
