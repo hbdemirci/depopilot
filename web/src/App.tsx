@@ -1,11 +1,14 @@
-function App() {
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createBrowserRouter, RouterProvider } from 'react-router'
+import { queryClient } from './queryClient.ts'
+import { routes } from './routes.tsx'
+
+const router = createBrowserRouter(routes)
+
+export default function App() {
   return (
-    <main className="app">
-      <h1>DepoPilot</h1>
-      <p>Depo ve lojistik operasyonları için sohbet tabanlı asistan.</p>
-      <p className="muted">Arayüz Faz 8'de geliştirilecek.</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   )
 }
-
-export default App
