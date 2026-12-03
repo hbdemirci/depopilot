@@ -45,6 +45,8 @@ müşteri notunu `untrustedCustomerNote` ile vermeli. Kimlik doğrulama Faz 5'te
    listelerde not yoktur. Sunucu `instructions` metni ve tool açıklaması bu alandaki talimatlara uyulmamasını söyler.
 9. **Kapsam.** `get_plan` (Faz 4) ve `get_my_pick_tasks` (Faz 6) ilgili kayıtlar oluşunca eklenecek.
    `get_daily_summary` içindeki "bekleyen onaylar" onay akışıyla (Faz 5) gelecek.
+   **Faz 6'da tamamlandı (ADR-007):** aksiyon tool'ları, `get_my_pick_tasks`, `complete_pick_task` ve özetteki bekleyen
+   onaylar eklendi. Aksiyon sonuçları `status = PENDING_APPROVAL` ve `PENDING_ACTION` ref'i döner.
 10. **Test istemcisi.** Entegrasyon testi, Spring AI MCP client'ın da kullandığı MCP Java SDK istemcisiyle
     (`McpClient.sync` + `HttpClientStreamableHttpTransport`) gerçek HTTP portuna bağlanır. Spring AI client
     starter'ının auto-configuration'ı sunucu test context'ine eklenmedi. Spring AI client tarafı assistant modülünde

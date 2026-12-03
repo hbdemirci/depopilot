@@ -81,7 +81,7 @@ token'ını MCP'ye aynen iletecek; bu yüzden token'ı başka bir servisin de do
 15. `GET /api/audit` (yalnızca müdür): en yeni önce, `username`, `channel`, `action`, `success` filtreleri.
 16. Kapsam dışı kalanlar: giriş denemeleri audit'lenmiyor (spec istemiyor). MCP SDK'nın JSON şema doğrulamasına
     takılan çağrılar tool gövdesine hiç ulaşmadığı için audit'e düşmüyor, yalnızca SDK uyarı logu var. Onay ve red
-    işlemleri Faz 6'da aynı servisle `REST` kanalından yazılacak.
+    işlemleri Faz 6'da `AuditService.audited` ile `REST` kanalından yazılıyor (ADR-007 #7).
 
 ### Testler
 

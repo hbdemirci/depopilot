@@ -14,11 +14,11 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 5: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusunun
-okuma tool'ları, optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark), JWT ile
-kimlik doğrulama, rol bazlı yetkilendirme ve audit hazır. Planlar henüz yalnızca öneri (PROPOSED) olarak
-kaydedilir; onay akışı Faz 6'da. Ayrıntılı kurulum ve mimari
-diyagram Faz 10'da bu dosyaya eklenecek.
+Faz 6: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusu,
+optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark), JWT ile kimlik doğrulama,
+rol bazlı yetkilendirme, audit, **onay akışı** (plan onayı, stok düzeltme, sipariş iptali), **toplama listeleri** ve
+teslimat simülasyonu hazır. Sırada assistant servisi (Faz 7). Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu
+dosyaya eklenecek.
 
 ## MCP sunucusu
 
@@ -27,8 +27,9 @@ istek 401 alır. Her tool kendi rol kontrolünü yapar ve her çağrı audit'e y
 
 | Tür | Ad |
 |---|---|
-| Tool (okuma) | `get_daily_summary`, `find_product`, `list_low_stock`, `get_order_status`, `search_orders`, `list_vehicles`, `get_plan` |
-| Tool (öneri) | `propose_shipment_plan(cities, deliveryDate, vehicleIds?)`: planı hesaplar ve PROPOSED kaydeder, durum değiştirmez |
+| Tool (okuma) | `get_daily_summary`, `find_product`, `list_low_stock`, `get_order_status`, `search_orders`, `list_vehicles`, `get_plan`, `get_my_pick_tasks` |
+| Tool (onaya düşer) | `propose_shipment_plan(cities, deliveryDate, vehicleIds?)`, `request_stock_adjustment(sku, locationCode, delta, reason)`, `request_order_cancellation(orderNo, reason)` |
+| Tool (doğrudan) | `complete_pick_task(taskId)`: yalnızca görevin atandığı toplayıcı |
 | Resource | `depo://layout`, `depo://fleet` |
 | Prompt | `daily_briefing`, `plan_city_deliveries(city, date)` |
 
@@ -51,10 +52,33 @@ npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transpo
 
 | Rol | Kullanıcı (demo) | MCP tool'ları |
 |---|---|---|
-| Depo müdürü | `mudur` | hepsi; ayrıca audit ve demo yönetimi |
-| Sevkiyat sorumlusu | `sevkiyat` | hepsi |
-| Toplayıcı | `toplayici1`, `toplayici2` | `find_product`, `depo://layout` |
-| Müşteri | `musteri1` | `get_order_status` (yalnızca kendi siparişleri) |
+| Depo müdürü | `mudur` | toplayıcı tool'ları dışında hepsi; ayrıca onay/red, audit ve demo yönetimi |
+| Sevkiyat sorumlusu | `sevkiyat` | toplayıcı tool'ları dışında hepsi |
+| Toplayıcı | `toplayici1`, `toplayici2` | `find_product`, `get_my_pick_tasks`, `complete_pick_task`, `depo://layout` |
+| Müşteri | `musteri1` | `get_order_status`, `request_order_cancellation` (yalnızca kendi siparişleri) |
+
+## Onay akışı
+
+Aksiyon tool'ları işlemi yapmaz; `pending_action` talebi açar ve `status: PENDING_APPROVAL` döner (ADR-007).
+MCP'de onay tool'u yoktur. Onay ve red yalnızca REST'te, müdür rolüyle yapılır ve audit'e yazılır:
+
+```bash
+curl -s "localhost:8080/api/approvals?status=PENDING" -H "Authorization: Bearer $TOKEN"
+curl -s -X POST localhost:8080/api/approvals/12/approve -H "Authorization: Bearer $TOKEN"
+curl -s -X POST localhost:8080/api/approvals/12/reject -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"reason":"Araç arızalı"}'
+```
+
+| Talep | Onaylanınca |
+|---|---|
+| `APPROVE_PLAN` | Plan APPROVED, siparişler PLANNED; her sefer için toplama listesi (raf ayırma, en yakın komşu + 2-opt sırası, yürüme mesafesi), toplayıcılara yük dengeli dağıtım |
+| `STOCK_ADJUSTMENT` | `ADJUSTMENT` stok hareketi |
+| `CANCEL_ORDER` | Sipariş CANCELLED (yalnızca yüklenmeden önce); bekleyen görevler iptal, toplanmış ürünler rafa iade (`RETURN`) |
+
+Öneriden sonra kayıtlar değiştiyse (sipariş başka plana girdi, araç müsait değil, stok yetmiyor) onay 409 döner ve
+hiçbir şey değişmez. 24 saat (simülasyon saati) içinde karar verilmeyen talep `EXPIRED` olur. Toplayıcı görevi
+tamamlayınca `PICK` hareketi yazılır; sipariş ilk görevde PICKING, son görevde PICKED olur. Teslimat simülasyonu
+toplanan siparişleri yükler, teslim günü 09:00'da yola çıkarır ve tahmini varışa göre teslim eder.
 
 ## Optimizasyon
 
@@ -89,7 +113,10 @@ Planlar REST ile okunur: `GET /api/plans`, `GET /api/plans/{id}` (duraklar ve ko
 curl -X POST localhost:8080/api/admin/demo/reset -H "Authorization: Bearer $TOKEN"     # sabit seed'e dön
 curl -X POST "localhost:8080/api/admin/clock/advance?minutes=120" -H "Authorization: Bearer $TOKEN"
 curl -X POST "localhost:8080/api/admin/simulator/orders?count=5" -H "Authorization: Bearer $TOKEN"
+curl -X POST localhost:8080/api/admin/simulator/deliveries -H "Authorization: Bearer $TOKEN"   # teslimatı ilerlet
 ```
+
+Saat ileri sarılınca teslimat simülasyonu da hemen ilerler (yükleme → yola çıkış → teslim).
 
 ## Gereksinimler
 

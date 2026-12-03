@@ -9,7 +9,7 @@
 Spec, sevkiyat planını (araç atama + durak sırası) OR-Tools ile hesaplamayı, sonucu basit bir yöntemle
 karşılaştırmayı, toplama rotası için iki heuristik sunmayı ve bunları bir benchmark ile ölçmeyi istiyor. LLM hiçbir
 hesap yapmaz: `propose_shipment_plan` tool'u yalnızca girdiyi doğrular ve hazır hesaplanmış sonucu döner. Bu fazda
-plan yalnızca **PROPOSED** olarak kaydedilir; onay akışı (PendingAction) Faz 6'dadır.
+plan yalnızca **PROPOSED** olarak kaydedilir; onay akışı (PendingAction) Faz 6'dadır (ADR-007).
 
 ## Kararlar
 
@@ -58,7 +58,8 @@ plan yalnızca **PROPOSED** olarak kaydedilir; onay akışı (PendingAction) Faz
     arasında. Şehir adı Türkçe karakter duyarsız eşlenir; "İzmir, Manisa" gibi virgüllü girdi ayrılır.
 12. **Stok ayırma** öncelik sırasıyla (ekspres → oluşturulma → sipariş no): serbest stok = eldeki toplam −
     `PLANNED`/`PICKING` siparişlerin kalemleri. Stoğu yetmeyen sipariş `INSUFFICIENT_STOCK` nedeniyle plana
-    alınmaz, sonraki siparişler denenmeye devam eder. Faz 6'da toplama görevleriyle yalnızca kalan görevler düşülecek.
+    alınmaz, sonraki siparişler denenmeye devam eder. **Faz 6'da değişti (ADR-007 #12):** ayrılmış stok artık
+    onaylı planların bekleyen (TODO) toplama görevleridir; toplanmış kalemler raftan zaten düşülmüştür.
 13. **Araçlar:** `AVAILABLE` ve aynı teslim günü için `APPROVED` bir planda olmayanlar. Açık araç listesi plaka
     (boşluk ve büyük/küçük harf yok sayılır) ya da kimlikle eşlenir; bakımdaki veya rezerve araç Türkçe hatayla
     reddedilir.
@@ -112,5 +113,6 @@ Kazanç km'de; sipariş sayısı arttıkça büyüyor. Süreler bu makinede öl�
 
 - Mesafe yol ağı değil, katsayılı kuş uçuşu; zaman penceresi ve vardiya süresi yok (durak sınırı vekil).
 - Plan önerisi sipariş veya araç durumunu değiştirmez; aynı gün için birden çok PROPOSED plan olabilir. Onay,
-  reddetme, süresi dolma ve sipariş durumlarının `PLANNED`'a geçmesi Faz 6'da.
-- Toplama heuristikleri bu fazda yalnızca benchmark'ta kullanılıyor; toplama görevleri Faz 6'da bağlanacak.
+  reddetme, süresi dolma ve sipariş durumlarının `PLANNED`'a geçmesi Faz 6'da (ADR-007); aynı siparişleri içeren
+  önerilerden ilk onaylanan kazanır, diğerleri bayat sayılıp 409 alır.
+- Toplama heuristikleri plan onayında kullanılıyor: görevler en yakın komşu + 2-opt ile sıralanıyor (ADR-007 #13).

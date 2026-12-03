@@ -36,12 +36,15 @@ profillerde oluştuğunu ve `LOADED → IN_TRANSIT → DELIVERED` ilerlemesinin 
    kullanıcılar oluşturulmaz ve uyarı loglanır; varsayılan şifre yoktur.
 8. **Profiller.** `dev`: seed + üretici (60 sn'de 1 sipariş) + `/api/admin/**`. `demo`: seed + `/api/admin/**`,
    üretici kapalı (senaryo tekrarlanabilir kalsın; gerekirse `POST /api/admin/simulator/orders` ile elle üretilir).
-   Varsayılan profilde seed, üretici ve admin endpoint'leri yoktur. Admin endpoint'lerine MANAGER rol kontrolü Faz 5'te
-   (güvenlik) eklenecek.
+   Varsayılan profilde seed, üretici ve admin endpoint'leri yoktur. Admin endpoint'leri yalnızca MANAGER'a açıktır
+   (Faz 5, ADR-006).
 9. **SimulationClock** gerçek saate bir ofset ekler; yalnızca ileri sarılabilir. Demo reset ofseti sıfırlar ve
    üreticinin `Random`'unu yeniden tohumlar, böylece reset sonrası üretilen siparişler de aynıdır.
 10. **`LOADED → IN_TRANSIT → DELIVERED` ilerlemesi** Faz 6'ya bırakıldı: bu geçişlerin zamanı yükleme anına ve rota
     ETA'larına bağlıdır, ikisi de henüz yok. Seed'de bu durumlarda sipariş bulunmaz.
+    **Faz 6'da eklendi (ADR-007 #17):** `DeliverySimulator` toplanan siparişleri yükler, seferi teslim günü çıkış
+    saatinde yola çıkarır ve tahmini varış zamanlarına göre teslim eder. Dev profilinde zamanlanmış çalışır; demo
+    profilinde saat ileri sarılınca ya da `POST /api/admin/simulator/deliveries` ile ilerler.
 
 ## Sonuçlar
 
