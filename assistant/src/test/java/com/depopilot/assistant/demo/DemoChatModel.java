@@ -11,6 +11,8 @@ import org.springframework.ai.model.tool.ToolCallingChatOptions;
 /** {@link DemoScript}'i çalıştıran durumsuz model (prompt kaydetmez; uzun süre açık kalabilir). */
 public final class DemoChatModel implements ChatModel {
 
+    public static final String MODEL_NAME = "demo-kural";
+
     private final DemoScript script = new DemoScript();
 
     @Override
@@ -18,8 +20,9 @@ public final class DemoChatModel implements ChatModel {
         return new ChatResponse(List.of(new Generation(script.next(prompt))));
     }
 
+    /** Model adı değerlendirme sonuçlarında görünür (ADR-010): bu bir dil modeli değil, anahtar kelime kurallarıdır. */
     @Override
     public ChatOptions getOptions() {
-        return ToolCallingChatOptions.builder().build();
+        return ToolCallingChatOptions.builder().model(MODEL_NAME).build();
     }
 }
