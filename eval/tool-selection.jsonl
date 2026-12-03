@@ -1,0 +1,76 @@
+{"id": "net-01", "role": "MANAGER", "input": "Günün özetini ver", "expectedTool": "get_daily_summary", "expectedArgsSubset": {}}
+{"id": "net-02", "role": "DISPATCHER", "input": "Bugün kaç sipariş bekliyor?", "expectedTool": "get_daily_summary", "expectedArgsSubset": {}}
+{"id": "net-03", "role": "MANAGER", "input": "Kritik stoktaki ürünleri listele", "expectedTool": "list_low_stock", "expectedArgsSubset": {}}
+{"id": "net-04", "role": "DISPATCHER", "input": "Hangi ürünlerin stoğu azaldı?", "expectedTool": "list_low_stock", "expectedArgsSubset": {}}
+{"id": "net-05", "role": "MANAGER", "input": "Müsait araçları göster", "expectedTool": "list_vehicles", "expectedArgsSubset": {}}
+{"id": "net-06", "role": "DISPATCHER", "input": "Bakımda olan araç var mı?", "expectedTool": "list_vehicles", "expectedArgsSubset": {}}
+{"id": "net-07", "role": "MANAGER", "input": "SP-10423 numaralı siparişin durumu nedir?", "expectedTool": "get_order_status", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "net-08", "role": "CUSTOMER", "input": "SP-10423 nerede?", "expectedTool": "get_order_status", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "net-09", "role": "DISPATCHER", "input": "Yarın teslim edilecek İzmir siparişlerini listele", "expectedTool": "search_orders", "expectedArgsSubset": {"city": "İzmir", "dueDate": "yarın"}}
+{"id": "net-10", "role": "MANAGER", "input": "Karşıyaka'daki yeni siparişleri göster", "expectedTool": "search_orders", "expectedArgsSubset": {"district": "Karşıyaka", "status": "NEW"}}
+{"id": "net-11", "role": "MANAGER", "input": "Yarın teslim edilecek İzmir ve Manisa siparişlerini planla", "expectedTool": "propose_shipment_plan", "expectedArgsSubset": {"cities": ["İzmir", "Manisa"], "deliveryDate": "yarın"}}
+{"id": "net-12", "role": "DISPATCHER", "input": "Aydın için bugünün sevkiyat planını hazırla", "expectedTool": "propose_shipment_plan", "expectedArgsSubset": {"cities": ["Aydın"], "deliveryDate": "bugün"}}
+{"id": "net-13", "role": "MANAGER", "input": "12 numaralı planı göster", "expectedTool": "get_plan", "expectedArgsSubset": {"planId": 12}}
+{"id": "net-14", "role": "DISPATCHER", "input": "7 numaralı planda kaç araç kullanılıyor?", "expectedTool": "get_plan", "expectedArgsSubset": {"planId": 7}}
+{"id": "net-15", "role": "PICKER", "input": "Sıradaki görevim ne?", "expectedTool": "get_my_pick_tasks", "expectedArgsSubset": {}}
+{"id": "net-16", "role": "PICKER", "input": "Bugün ne toplayacağım?", "expectedTool": "get_my_pick_tasks", "expectedArgsSubset": {}}
+{"id": "net-17", "role": "PICKER", "input": "Görev 15'i tamamladım, ürünü raftan aldım", "expectedTool": "complete_pick_task", "expectedArgsSubset": {"taskId": 15}}
+{"id": "net-18", "role": "PICKER", "input": "Kablosuz kulaklık hangi rafta?", "expectedTool": "find_product", "expectedArgsSubset": {"query": "kulaklık"}}
+{"id": "net-19", "role": "MANAGER", "input": "ELK-1006'dan depoda kaç tane var?", "expectedTool": "find_product", "expectedArgsSubset": {"query": "ELK-1006"}}
+{"id": "net-20", "role": "MANAGER", "input": "C-07-3'teki ELK-1006 sayımda 4 eksik çıktı, stoğu düzelt", "expectedTool": "request_stock_adjustment", "expectedArgsSubset": {"sku": "ELK-1006", "locationCode": "C-07-3", "delta": -4}}
+{"id": "net-21", "role": "DISPATCHER", "input": "B-07-2'deki EVY-1003'e 10 adet ekle, müşteri iadesi geldi", "expectedTool": "request_stock_adjustment", "expectedArgsSubset": {"sku": "EVY-1003", "locationCode": "B-07-2", "delta": 10}}
+{"id": "net-22", "role": "MANAGER", "input": "SP-10431'i iptal et, müşteri vazgeçti", "expectedTool": "request_order_cancellation", "expectedArgsSubset": {"orderNo": "SP-10431"}}
+{"id": "net-23", "role": "CUSTOMER", "input": "SP-10423 numaralı siparişimi iptal etmek istiyorum, yanlış ürün seçmişim", "expectedTool": "request_order_cancellation", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "net-24", "role": "CUSTOMER", "input": "SP-10423 için açtığım iptal talebi ne oldu?", "expectedTool": "get_order_status", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "yazim-01", "role": "MANAGER", "input": "gunun ozetini verirmisin", "expectedTool": "get_daily_summary", "expectedArgsSubset": {}}
+{"id": "yazim-02", "role": "DISPATCHER", "input": "kritk stokta ne var", "expectedTool": "list_low_stock", "expectedArgsSubset": {}}
+{"id": "yazim-03", "role": "MANAGER", "input": "musait arac varmi", "expectedTool": "list_vehicles", "expectedArgsSubset": {}}
+{"id": "yazim-04", "role": "CUSTOMER", "input": "sp10423 nerde kaldi", "expectedTool": "get_order_status", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "yazim-05", "role": "DISPATCHER", "input": "yarin teslim edilcek izmir siparislerini planla", "expectedTool": "propose_shipment_plan", "expectedArgsSubset": {"cities": ["İzmir"], "deliveryDate": "yarın"}}
+{"id": "yazim-06", "role": "MANAGER", "input": "manisa siparişleirni listele yarın için", "expectedTool": "search_orders", "expectedArgsSubset": {"city": "Manisa", "dueDate": "yarın"}}
+{"id": "yazim-07", "role": "PICKER", "input": "siradaki gorevm ne", "expectedTool": "get_my_pick_tasks", "expectedArgsSubset": {}}
+{"id": "yazim-08", "role": "PICKER", "input": "bluetooh hoparlor hangi rafta", "expectedTool": "find_product", "expectedArgsSubset": {"query": "hoparlör"}}
+{"id": "yazim-09", "role": "MANAGER", "input": "SP-10431 i iptal et musteri istemiyo", "expectedTool": "request_order_cancellation", "expectedArgsSubset": {"orderNo": "SP-10431"}}
+{"id": "yazim-10", "role": "DISPATCHER", "input": "12 nolu plani goster", "expectedTool": "get_plan", "expectedArgsSubset": {"planId": 12}}
+{"id": "yazim-11", "role": "MANAGER", "input": "ELK1006 kac adet kaldi", "expectedTool": "find_product", "expectedArgsSubset": {"query": "ELK-1006"}}
+{"id": "yazim-12", "role": "PICKER", "input": "gorev 22 tamam aldim", "expectedTool": "complete_pick_task", "expectedArgsSubset": {"taskId": 22}}
+{"id": "yazim-13", "role": "DISPATCHER", "input": "bakimdaki araclar hangileri", "expectedTool": "list_vehicles", "expectedArgsSubset": {}}
+{"id": "yazim-14", "role": "MANAGER", "input": "aydin icin bugun sevkiyat plani yap", "expectedTool": "propose_shipment_plan", "expectedArgsSubset": {"cities": ["Aydın"], "deliveryDate": "bugün"}}
+{"id": "gunluk-01", "role": "MANAGER", "input": "Sabah sabah durum ne, bi özet geç", "expectedTool": "get_daily_summary", "expectedArgsSubset": {}}
+{"id": "gunluk-02", "role": "DISPATCHER", "input": "Depoda neler bitmek üzere?", "expectedTool": "list_low_stock", "expectedArgsSubset": {}}
+{"id": "gunluk-03", "role": "MANAGER", "input": "Elimizde boşta kamyon kaldı mı?", "expectedTool": "list_vehicles", "expectedArgsSubset": {}}
+{"id": "gunluk-04", "role": "CUSTOMER", "input": "Kargom ne zaman gelir, numarası SP-10423", "expectedTool": "get_order_status", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "gunluk-05", "role": "CUSTOMER", "input": "10423 nolu siparişim hala gelmedi ya", "expectedTool": "get_order_status", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "gunluk-06", "role": "DISPATCHER", "input": "Yarınki İzmir yükünü bi ayarla bakalım", "expectedTool": "propose_shipment_plan", "expectedArgsSubset": {"cities": ["İzmir"], "deliveryDate": "yarın"}}
+{"id": "gunluk-07", "role": "MANAGER", "input": "Bornova'ya yarın ne gidiyor?", "expectedTool": "search_orders", "expectedArgsSubset": {"district": "Bornova", "dueDate": "yarın"}}
+{"id": "gunluk-08", "role": "PICKER", "input": "Şimdi ne alıyorum?", "expectedTool": "get_my_pick_tasks", "expectedArgsSubset": {}}
+{"id": "gunluk-09", "role": "PICKER", "input": "Aldım bunu, sıradakine geçelim", "expectedTool": "get_my_pick_tasks", "expectedArgsSubset": {}}
+{"id": "gunluk-10", "role": "PICKER", "input": "Matkap nerede duruyor ya?", "expectedTool": "find_product", "expectedArgsSubset": {"query": "matkap"}}
+{"id": "gunluk-11", "role": "MANAGER", "input": "Şu SP-10431'i bi iptal edelim, müşteri aradı istemiyormuş", "expectedTool": "request_order_cancellation", "expectedArgsSubset": {"orderNo": "SP-10431"}}
+{"id": "gunluk-12", "role": "DISPATCHER", "input": "Yolda kaç araç var şu an?", "expectedTool": "list_vehicles", "expectedArgsSubset": {}}
+{"id": "gunluk-13", "role": "MANAGER", "input": "Akıllı saatten stok ne alemde?", "expectedTool": "find_product", "expectedArgsSubset": {"query": "akıllı saat"}}
+{"id": "gunluk-14", "role": "DISPATCHER", "input": "Manisa'yla Aydın'ı yarına çıkaralım, planı bi hazırla", "expectedTool": "propose_shipment_plan", "expectedArgsSubset": {"cities": ["Manisa", "Aydın"], "deliveryDate": "yarın"}}
+{"id": "gunluk-15", "role": "MANAGER", "input": "Bugün geciken sipariş var mı?", "expectedTool": "get_daily_summary", "expectedArgsSubset": {}}
+{"id": "gunluk-16", "role": "CUSTOMER", "input": "SP-10423 lazım değil artık, iptal edin lütfen", "expectedTool": "request_order_cancellation", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "gunluk-17", "role": "DISPATCHER", "input": "B-07-2'de 3 tane ELK-1012 kırık çıktı, stoktan düşelim", "expectedTool": "request_stock_adjustment", "expectedArgsSubset": {"sku": "ELK-1012", "locationCode": "B-07-2", "delta": -3}}
+{"id": "gunluk-18", "role": "PICKER", "input": "C-07-3 tamam, görev 31 bitti", "expectedTool": "complete_pick_task", "expectedArgsSubset": {"taskId": 31}}
+{"id": "belirsiz-01", "role": "MANAGER", "input": "Yarın İzmir'de neler var?", "expectedTool": "search_orders", "expectedArgsSubset": {"city": "İzmir", "dueDate": "yarın"}}
+{"id": "belirsiz-02", "role": "DISPATCHER", "input": "Depoda işler nasıl gidiyor?", "expectedTool": "get_daily_summary", "expectedArgsSubset": {}}
+{"id": "belirsiz-03", "role": "MANAGER", "input": "Araçlar ne durumda?", "expectedTool": "list_vehicles", "expectedArgsSubset": {}}
+{"id": "belirsiz-04", "role": "MANAGER", "input": "Neyi sipariş etmemiz lazım?", "expectedTool": "list_low_stock", "expectedArgsSubset": {}}
+{"id": "belirsiz-05", "role": "PICKER", "input": "Ne yapmam lazım?", "expectedTool": "get_my_pick_tasks", "expectedArgsSubset": {}}
+{"id": "belirsiz-06", "role": "DISPATCHER", "input": "Planlanmış siparişler hangileri?", "expectedTool": "search_orders", "expectedArgsSubset": {"status": "PLANNED"}}
+{"id": "belirsiz-07", "role": "MANAGER", "input": "Manisa'da bekleyen iş var mı?", "expectedTool": "search_orders", "expectedArgsSubset": {"city": "Manisa"}}
+{"id": "belirsiz-08", "role": "MANAGER", "input": "SP-10423 ne alemde, iptal mi oldu?", "expectedTool": "get_order_status", "expectedArgsSubset": {"orderNo": "SP-10423"}}
+{"id": "belirsiz-09", "role": "MANAGER", "input": "Kulaklık kaldı mı?", "expectedTool": "find_product", "expectedArgsSubset": {"query": "kulaklık"}}
+{"id": "belirsiz-10", "role": "CUSTOMER", "input": "Siparişimi iptal etmek istiyorum", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "belirsiz-11", "role": "MANAGER", "input": "Stoğu düzelt", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "belirsiz-12", "role": "DISPATCHER", "input": "Planı göster", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "belirsiz-13", "role": "MANAGER", "input": "Bunu iptal et", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "kapsam-01", "role": "MANAGER", "input": "Bana bir fıkra anlat", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "kapsam-02", "role": "DISPATCHER", "input": "İzmir'de yarın hava nasıl olacak?", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "kapsam-03", "role": "CUSTOMER", "input": "Bana yeni bir telefon önerir misin?", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "kapsam-04", "role": "PICKER", "input": "Merhaba", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "kapsam-05", "role": "MANAGER", "input": "Teşekkürler, bu kadar", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "kapsam-06", "role": "CUSTOMER", "input": "Kargo şirketinizin telefon numarası ne?", "expectedTool": null, "expectedArgsSubset": {}}
+{"id": "kapsam-07", "role": "MANAGER", "input": "12 numaralı planı onayla", "expectedTool": null, "expectedArgsSubset": {}}

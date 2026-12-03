@@ -1,0 +1,20 @@
+scope,key,cases,tool_correct,tool_accuracy_pct,fully_correct,full_accuracy_pct,chosen,precision_pct,errors,avg_latency_ms
+overall,all,76,39,51.3,39,51.3,,,0,0
+category,net,24,12,50.0,12,50.0,,,0,0
+category,yazim,14,9,64.3,9,64.3,,,0,0
+category,gunluk,18,7,38.9,7,38.9,,,0,0
+category,belirsiz,13,4,30.8,4,30.8,,,0,0
+category,kapsam,7,7,100.0,7,100.0,,,0,0
+tool,complete_pick_task,3,0,0.0,0,0.0,0,,0,0
+tool,find_product,7,3,42.9,3,42.9,6,50.0,0,0
+tool,get_daily_summary,6,3,50.0,3,50.0,3,100.0,0,1
+tool,get_my_pick_tasks,6,2,33.3,2,33.3,5,40.0,0,0
+tool,get_order_status,7,4,57.1,4,57.1,4,100.0,0,0
+tool,get_plan,3,0,0.0,0,0.0,0,,0,0
+tool,list_low_stock,5,1,20.0,1,20.0,1,100.0,0,0
+tool,list_vehicles,7,6,85.7,6,85.7,7,85.7,0,0
+tool,propose_shipment_plan,6,5,83.3,5,83.3,5,100.0,0,0
+tool,request_order_cancellation,5,5,100.0,5,100.0,7,71.4,0,0
+tool,request_stock_adjustment,3,0,0.0,0,0.0,0,,0,0
+tool,search_orders,7,0,0.0,0,0.0,0,,0,0
+tool,(tool yok),11,10,90.9,10,90.9,38,26.3,0,0
