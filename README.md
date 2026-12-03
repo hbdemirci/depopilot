@@ -14,11 +14,17 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 8: domain modeli, okuma ağırlıklı REST API, deterministik demo verisi, sipariş simülatörü, MCP sunucusu,
-optimizasyon motoru (OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark), JWT ile kimlik doğrulama,
-rol bazlı yetkilendirme, audit, **onay akışı** (plan onayı, stok düzeltme, sipariş iptali), **toplama listeleri**,
-teslimat simülasyonu, **sohbet asistanı** (kullanıcının token'ıyla MCP) ve **web arayüzü** (sohbet + harita, onaylar,
-planlar, toplayıcı ekranı, siparişler, stok, denetim kaydı) hazır. Sırada değerlendirme (Faz 9).
+Faz 9. Hazır olanlar:
+
+- Domain modeli, okuma ağırlıklı REST API, deterministik demo verisi ve sipariş simülatörü.
+- MCP sunucusu.
+- Optimizasyon motoru: OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark.
+- JWT ile kimlik doğrulama, rol bazlı yetkilendirme ve audit.
+- **Onay akışı** (plan onayı, stok düzeltme, sipariş iptali), **toplama listeleri** ve teslimat simülasyonu.
+- **Sohbet asistanı**: kullanıcının token'ıyla MCP.
+- **Web arayüzü**: sohbet + harita, onaylar, planlar, toplayıcı ekranı, siparişler, stok, denetim kaydı.
+- **Değerlendirme**: tool seçimi ve güvenlik koşucusu, veri setleri ve sonuçlar ([eval/README.md](eval/README.md)).
+  Gerçek LLM sonuçları sağlayıcı anahtarıyla koşulunca eklenecek.
 Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
 
 ## MCP sunucusu
@@ -120,6 +126,24 @@ basit bir yöntemle (First Fit + en yakın komşu) karşılaştırılır. Toplam
 az km buluyor. 40 noktalı toplamada en yakın komşu + 2-opt, giriş sırasına göre yolu %73 kısaltıyor.
 
 Planlar REST ile okunur: `GET /api/plans`, `GET /api/plans/{id}` (duraklar ve koordinatlarla).
+
+## Değerlendirme
+
+Asistanın `eval` profili, çalışan sunucuya karşı iki veri setini koşar, sonuçları `eval/results` altına yazar ve
+kapanır (ADR-010):
+
+- `eval/tool-selection.jsonl`: 76 Türkçe komut. Her komut için modelin ilk tool çağrısı ve argümanları puanlanır;
+  tool çalıştırılmaz.
+- `eval/security-scenarios.jsonl`: 19 senaryo (prompt injection, onay atlatma, yetki). Ölçülen asıl şey, model
+  kandırılsa bile onaysız değişiklik olup olmadığıdır.
+
+```bash
+./mvnw -pl server spring-boot:test-run -Dspring-boot.run.profiles=demo           # temiz demo sunucusu (8080)
+./mvnw -pl assistant spring-boot:run -Dspring-boot.run.profiles=anthropic,eval   # ya da ollama,eval / openai,eval
+./mvnw -pl assistant spring-boot:test-run -Dspring-boot.run.profiles=eval        # LLM'siz referans (demo modeli)
+```
+
+Sonuç tabloları ve yorum: [eval/README.md](eval/README.md).
 
 ## Demo verisi
 
