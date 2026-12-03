@@ -1,6 +1,22 @@
 spring:
   application:
     name: depopilot-assistant
+  # .env dosyası (repo kökü) yerel çalıştırmada otomatik okunur; Docker'da ortam değişkenleri kullanılır.
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  ai:
+    # Hiçbir model varsayılan olarak açılmaz; LLM sağlayıcısı profille seçilir (anthropic | openai | ollama).
+    # Profil yoksa uygulama açılır ama /api/chat 503 döner.
+    model:
+      chat: none
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
 
 server:
   port: 8081
@@ -13,3 +29,65 @@ management:
   endpoint:
     health:
       show-details: never
+
+depopilot:
+  assistant:
+    # Sunucuya yalnızca MCP üzerinden, isteği yapan kullanıcının token'ıyla bağlanılır (spec 9.3, ADR-008).
+    mcp:
+      server-url: ${DEPOPILOT_SERVER_URL:http://localhost:8080}
+      endpoint: /mcp
+      request-timeout: PT60S # plan önerisi OR-Tools çalıştırır (en çok 5 sn), gerisi okuma
+      initialization-timeout: PT20S
+      idle-timeout: PT30M # kullanılmayan kullanıcı oturumu kapatılır; token süresi dolunca da kapanır
+      max-sessions: 200
+      eviction-interval: PT1M
+    security:
+      jwt:
+        # Token'ları sunucu üretir; asistan imzayı sunucunun JWKS'i ile doğrular.
+        jwk-set-uri: ${depopilot.assistant.mcp.server-url}/.well-known/jwks.json
+        issuer: depopilot
+    chat:
+      memory-max-messages: 20 # konuşma başına son 20 mesaj (10 soru-yanıt); çift sayı olmalı
+      max-conversations: 1000 # bellekte tutulan en fazla konuşma; aşılırsa en eski unutulur
+      max-calls-per-tool: 8 # tek bir istekte aynı tool en fazla bu kadar çağrılır
+      max-tool-calls: 20 # tek bir istekte toplam tool çağrısı sınırı
+
+---
+spring:
+  config:
+    activate:
+      on-profile: anthropic
+  ai:
+    model:
+      chat: anthropic
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        model: ${ANTHROPIC_MODEL:claude-opus-5-5}
+        max-tokens: 16000
+
+---
+spring:
+  config:
+    activate:
+      on-profile: openai
+  ai:
+    model:
+      chat: openai
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      chat:
+        model: ${OPENAI_MODEL:gpt-5-mini}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: ollama
+  ai:
+    model:
+      chat: ollama
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_MODEL:qwen3:8b}
