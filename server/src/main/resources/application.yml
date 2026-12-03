@@ -74,6 +74,10 @@ depopilot:
     interval: PT60S
     orders-per-tick: 1
     random-seed: 7
+    # Teslimat simülasyonu: onaylı seferler teslim günü bu saatten itibaren çıkar; varış = mesafe / hız + durak süresi
+    departure-hour: 9
+    average-speed-kmh: 40
+    service-time-per-stop: PT10M
   # Sevkiyat planlama (ADR-005)
   optimization:
     depot: # İzmir Kemalpaşa civarı (spec 7.1)
