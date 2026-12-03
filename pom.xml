@@ -21,6 +21,8 @@
     <modules>
         <module>server</module>
         <module>assistant</module>
+        <!-- Uçtan uca testler: gerçek sunucu + asistanın sohbet çekirdeği (ADR-008) -->
+        <module>e2e</module>
     </modules>
 
     <properties>

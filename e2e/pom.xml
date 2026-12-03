@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.depopilot</groupId>
+        <artifactId>depopilot-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>e2e</artifactId>
+    <name>DepoPilot E2E</name>
+    <description>
+        Uçtan uca testler: gerçek sunucu (demo verisi, gerçek JWT ve MCP) + asistanın sohbet çekirdeği, LLM yerine
+        betikli model (ADR-008). Yalnızca test kodu içerir.
+    </description>
+
+    <dependencies>
+        <!--
+          Sıra önemli: sunucu önce gelir, böylece sınıf yolundaki ilk application.yml sunucununkidir (asistanın jar'ı da
+          bir application.yml taşır).
+        -->
+        <dependency>
+            <groupId>com.depopilot</groupId>
+            <artifactId>server</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.depopilot</groupId>
+            <artifactId>server</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <!--
+          Asistanın yalnızca kendi sınıfları: LLM sağlayıcı starter'ları ve auto-config'leri sunucunun bağlamına
+          girmesin diye geçişli bağımlılıklar dışlanır; sohbet çekirdeğinin ihtiyaçları aşağıda tek tek eklenir.
+        -->
+        <dependency>
+            <groupId>com.depopilot</groupId>
+            <artifactId>assistant</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.depopilot</groupId>
+            <artifactId>assistant</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- ChatClient ve tool döngüsü (sunucuda yok); MCP istemcisi, Spring AI MCP yardımcıları ve JWT doğrulama
+             sunucunun bağımlılıklarıyla gelir. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Sunucunun test veritabanı (TestDatabase, ADR-002) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-postgres</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Yalnızca test kodu: boş jar üretilmez. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <skipIfEmpty>true</skipIfEmpty>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

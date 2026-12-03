@@ -115,6 +115,25 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!--
+                      Çalıştırılabilir jar "-exec" sınıflandırıcısıyla ayrı yazılır; ana jar düz kalır ki e2e modülü
+                      sunucuyu test bağımlılığı olarak çalıştırabilsin (ADR-008).
+                    -->
+                    <classifier>exec</classifier>
+                </configuration>
+            </plugin>
+            <!-- Test veritabanı desteği (TestDatabase) e2e modülüyle paylaşılır. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
