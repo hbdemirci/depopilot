@@ -11,6 +11,12 @@ public final class JwtClaims {
     /** Yalnızca CUSTOMER rolünde. */
     public static final String CUSTOMER_ID = "customerId";
 
+    /**
+     * Yalnızca harici MCP istemcilerine OAuth ile verilen token'larda (RFC 9068): token'ın verildiği istemci. Web
+     * girişindeki token'larda yoktur (ADR-011).
+     */
+    public static final String CLIENT_ID = "client_id";
+
     private JwtClaims() {
     }
 

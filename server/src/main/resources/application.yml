@@ -42,6 +42,9 @@ spring:
 
 server:
   port: 8080
+  # Tünel veya ters vekil (ngrok, cloudflared, nginx) arkasında https ve dış adres X-Forwarded-* başlıklarından okunur;
+  # giriş sayfasına yönlendirmeler doğru adrese gider. Başlıklar yalnızca yerel/iç ağdaki vekilden kabul edilir.
+  forward-headers-strategy: native
 
 management:
   endpoints:
@@ -60,6 +63,12 @@ depopilot:
       ttl: PT8H # bir vardiya
       # RSA özel anahtarı (PKCS#8, PEM ya da base64) yalnızca .env içinde. Boşsa açılışta geçici anahtar üretilir.
       private-key: ${JWT_PRIVATE_KEY:}
+  # Harici MCP istemcileri (Claude, ChatGPT) için OAuth 2.1 yetkilendirme sunucusu (ADR-011)
+  oauth:
+    # Sunucunun dışarıdan görünen adresi; kullanıcı istemciye <public-url>/mcp girer. Claude.ai ve ChatGPT için https.
+    public-url: ${DEPOPILOT_PUBLIC_URL:http://localhost:8080}
+    access-token-ttl: PT1H
+    refresh-token-ttl: P30D # her kullanımda yenisiyle değişir
   seed:
     # dev/demo profillerinde açık; açılışta veritabanı boşsa deterministik demo verisi yüklenir
     enabled: false

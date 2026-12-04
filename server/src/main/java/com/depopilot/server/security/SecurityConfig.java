@@ -5,14 +5,20 @@ import static com.depopilot.server.security.Role.DISPATCHER;
 import static com.depopilot.server.security.Role.MANAGER;
 import static com.depopilot.server.security.Role.PICKER;
 
+import com.depopilot.server.security.oauth.OAuthProperties;
 import jakarta.servlet.DispatcherType;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -23,6 +29,12 @@ import org.springframework.security.web.SecurityFilterChain;
  * <p>REST yetkileri burada tek tabloda tanımlıdır ve tabloda olmayan her istek reddedilir ({@code denyAll}); yeni bir
  * endpoint eklendiğinde buraya ve {@code RestAccessMatrixTest}'e eklenmelidir. {@code /mcp} için yalnızca kimlik
  * doğrulama istenir; tool bazında rol kontrolü her tool'un başındaki {@link AccessGuard} çağrısıdır.
+ *
+ * <p>Harici MCP istemcilerine (Claude, ChatGPT) OAuth ile verilen token'lar yalnızca {@code /mcp} içindir: REST'te
+ * rol yetkisi taşımaz, her REST isteği 403 alır (onay gibi işlemler yalnızca web arayüzünden). Yetkilendirme
+ * sunucusu ve giriş sayfası bu zincirden önce gelen kendi zincirlerindedir ({@code AuthorizationServerConfig},
+ * ADR-011). {@code /.well-known/oauth-protected-resource} (RFC 9728) MCP istemcisine yetkilendirme sunucusunu
+ * gösterir; 401 yanıtları bu adresi {@code WWW-Authenticate} başlığında verir.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -30,7 +42,9 @@ class SecurityConfig {
     static final String JWKS_PATH = "/.well-known/jwks.json";
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemSecurityHandlers handlers) throws Exception {
+    @Order(3)
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemSecurityHandlers handlers,
+            OAuthProperties oauth) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -45,7 +59,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, JWKS_PATH).permitAll()
                         // Giriş yapmış herkes
-                        .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me").hasAnyRole(names(Role.values()))
                         .requestMatchers("/mcp", "/mcp/**").authenticated()
                         // Depo verisi (toplayıcı ürün ve raf arar)
                         .requestMatchers(HttpMethod.GET, "/api/stock/low").hasAnyRole(names(MANAGER, DISPATCHER))
@@ -67,8 +81,15 @@ class SecurityConfig {
                         .hasRole(MANAGER.name())
                         .requestMatchers("/api/admin/**").hasRole(MANAGER.name())
                         .anyRequest().denyAll())
-                .oauth2ResourceServer(oauth -> oauth
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter(oauth.issuer())))
+                        .protectedResourceMetadata(metadata -> metadata.protectedResourceMetadataCustomizer(
+                                builder -> builder
+                                        .resource(oauth.mcpResource())
+                                        .authorizationServer(oauth.issuer())
+                                        .scope(OAuthProperties.MCP_SCOPE)
+                                        .resourceName("DepoPilot")
+                                        .tlsClientCertificateBoundAccessTokens(false)))
                         .authenticationEntryPoint(handlers)
                         .accessDeniedHandler(handlers))
                 .exceptionHandling(e -> e
@@ -77,13 +98,20 @@ class SecurityConfig {
         return http.build();
     }
 
-    /** {@code role} claim'i → {@code ROLE_<ROL>} yetkisi; kullanıcı adı {@code sub}. */
-    static JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
-        authorities.setAuthoritiesClaimName(JwtClaims.ROLE);
-        authorities.setAuthorityPrefix("ROLE_");
+    /**
+     * {@code role} claim'i → {@code ROLE_<ROL>} yetkisi; kullanıcı adı {@code sub}. Harici istemci token'ı
+     * ({@code iss} = yetkilendirme sunucusu) REST yetkisi almaz; {@code /mcp} yalnızca kimlik ister ve tool'lar rolü
+     * token'dan {@link AccessGuard} ile okur.
+     */
+    static JwtAuthenticationConverter jwtAuthenticationConverter(String oauthIssuer) {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName(JwtClaims.ROLE);
+        roles.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            Collection<GrantedAuthority> none = List.of();
+            return oauthIssuer.equals(jwt.getClaimAsString(JwtClaimNames.ISS)) ? none : roles.convert(jwt);
+        });
         return converter;
     }
 

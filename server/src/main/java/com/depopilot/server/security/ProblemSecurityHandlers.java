@@ -1,5 +1,6 @@
 package com.depopilot.server.security;
 
+import com.depopilot.server.security.oauth.OAuthProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -17,7 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Filtre zincirindeki 401/403 yanıtlarını, uygulamanın geri kalanı gibi Türkçe ProblemDetail gövdesiyle döner.
- * 401'de {@code WWW-Authenticate: Bearer ...} başlığı korunur (MCP istemcileri bunu bekler).
+ * 401'de {@code WWW-Authenticate: Bearer ..., resource_metadata="..."} başlığı korunur: MCP istemcileri yetkilendirme
+ * sunucusunu buradan bulur (RFC 9728). Adres istekten değil ayardan gelir; tünel veya ters vekil arkasında da doğrudur.
  */
 @Component
 class ProblemSecurityHandlers implements AuthenticationEntryPoint, AccessDeniedHandler {
@@ -29,8 +31,10 @@ class ProblemSecurityHandlers implements AuthenticationEntryPoint, AccessDeniedH
     private final BearerTokenAuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
     private final JsonMapper json;
 
-    ProblemSecurityHandlers(JsonMapper json) {
+    ProblemSecurityHandlers(JsonMapper json, OAuthProperties oauth) {
         this.json = json;
+        String resourceMetadata = oauth.resourceMetadataUrl();
+        bearer.setResourceMetadataParameterResolver(request -> resourceMetadata);
     }
 
     @Override
