@@ -74,8 +74,13 @@ sayfasında giriş yapıp izin verin.
 
 ```bash
 claude mcp add --transport http depopilot http://localhost:8080/mcp
-# Claude Code içinde: /mcp → depopilot → kimlik doğrula (tarayıcıda giriş + izin)
+claude mcp login depopilot   # tarayıcıda giriş + izin; ya da Claude Code içinde /mcp → depopilot
 ```
+
+Bağlantı yerel olarak denendi: Claude Code kendini kaydetti, giriş ve izin sonrası `claude mcp get depopilot`
+"Connected" gösterdi. Claude masaüstü uygulamasının Code sekmesi de aynı ayar dosyalarını (`~/.claude.json`,
+`~/.claude`) kullanır. Sunucu `test-run` ile açıldıysa her yeniden başlatmada veritabanı ve imza anahtarı sıfırlanır;
+`claude mcp logout depopilot` ve ardından `claude mcp login depopilot` ile yeniden bağlanın.
 
 **Claude ve ChatGPT** sunucuya kendi bulutlarından bağlanır. Bu yüzden sunucunun internetten HTTPS ile
 erişilebilmesi gerekir. Yerel demo için bir tünel yeterlidir, ör. [ngrok](https://ngrok.com) (ücretsiz hesap ister):
