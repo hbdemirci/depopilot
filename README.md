@@ -25,6 +25,8 @@ Faz 9. Hazır olanlar:
 - **Web arayüzü**: sohbet + harita, onaylar, planlar, toplayıcı ekranı, siparişler, stok, denetim kaydı.
 - **Değerlendirme**: tool seçimi ve güvenlik koşucusu, veri setleri ve sonuçlar ([eval/README.md](eval/README.md)).
   Gerçek LLM sonuçları sağlayıcı anahtarıyla koşulunca eklenecek.
+- **Kendi AI'ını bağla**: Claude, Claude Code ve ChatGPT, kullanıcının kendi aboneliğiyle OAuth 2.1 üzerinden MCP
+  sunucusuna bağlanır (spec 15, ADR-011).
 Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
 
 ## MCP sunucusu
@@ -48,12 +50,61 @@ npx -y @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transpo
   --header "Authorization: Bearer $TOKEN"
 ```
 
+## Kendi AI'ını bağla
+
+Kullanıcılar DepoPilot'u kendi yapay zekâ abonelikleriyle (Claude, Claude Code, ChatGPT) sohbetle yönetebilir; LLM
+API anahtarı gerekmez. Sunucu MCP'nin standart OAuth 2.1 akışını destekler (ADR-011):
+
+1. İstemci kendini kaydeder.
+2. Kullanıcı DepoPilot giriş sayfasında web arayüzündeki hesabıyla girer ve izin verir.
+
+Bağlanan yapay zekâ yalnızca kullanıcının rolünün izin verdiği tool'ları çağırabilir. Değiştirici işlemler yine
+onaya düşer; onay yalnızca web arayüzünden verilir. Harici istemcinin token'ı REST API'de yetki taşımaz.
+
+| İstemci | Sunucu adresi | Nereden |
+|---|---|---|
+| Claude Code | `http://localhost:8080/mcp` | `claude mcp add` (aşağıda) |
+| Claude (web, Desktop, mobil) | `https://<dış adres>/mcp` | Ayarlar → Bağlayıcılar → özel bağlayıcı ekle |
+| ChatGPT | `https://<dış adres>/mcp` | Ayarlar → uygulamalar / bağlayıcılar → özel MCP sunucusu (OAuth) |
+
+Menü adları istemcilerin sürümüne göre değişebilir. Bağlayıcı eklendikten sonra "Bağlan"a basın; açılan DepoPilot
+sayfasında giriş yapıp izin verin.
+
+**Claude Code** (tünel gerekmez):
+
+```bash
+claude mcp add --transport http depopilot http://localhost:8080/mcp
+# Claude Code içinde: /mcp → depopilot → kimlik doğrula (tarayıcıda giriş + izin)
+```
+
+**Claude ve ChatGPT** sunucuya kendi bulutlarından bağlanır. Bu yüzden sunucunun internetten HTTPS ile
+erişilebilmesi gerekir. Yerel demo için bir tünel yeterlidir, ör. [ngrok](https://ngrok.com) (ücretsiz hesap ister):
+
+```bash
+ngrok http 8080                          # https://<ad>.ngrok-free.app adresini verir
+# .env: DEPOPILOT_PUBLIC_URL=https://<ad>.ngrok-free.app  (sonra sunucuyu yeniden başlatın)
+# İstemciye girilecek adres: https://<ad>.ngrok-free.app/mcp
+```
+
+`DEPOPILOT_PUBLIC_URL` token'lardaki `iss`/`aud` değerlerini ve keşif adreslerini belirler; istemciye girilen
+adresle aynı olmalıdır.
+
+Cloudflare'in hesapsız hızlı tüneli (`cloudflared tunnel --url`) önerilmez: belgelerine göre SSE iletmez, MCP
+yanıtları ise SSE kullanabilir.
+
+Token'ı elle vermek de mümkündür. Önce `POST /api/auth/login` ile token alın, sonra Claude Code'a
+`--header "Authorization: Bearer <token>"` olarak verin. Bu token 8 saat geçerlidir ve ChatGPT'de çalışmaz.
+
 ## Güvenlik
 
 - `POST /api/auth/login` → RS256 imzalı JWT (claim'ler: `sub`, `role`, müşteride `customerId`; ömür 8 saat).
   Açık anahtar `GET /.well-known/jwks.json`. İmza anahtarı `.env`'deki `JWT_PRIVATE_KEY`; boşsa geçici anahtar.
 - `/api/**` ve `/mcp` token ister. REST yetkileri `SecurityConfig`'te tek tabloda; tabloda olmayan istek reddedilir.
   Müşteri yalnızca kendi siparişini görür.
+- Harici MCP istemcileri (Claude, ChatGPT) OAuth 2.1 ile bağlanır (ADR-011):
+  - Yetkilendirme sunucusu aynı uygulamada çalışır ve açık dinamik kaydı, PKCE'yi ve izin ekranını destekler.
+  - Erişim token'ı 1 saat geçerlidir; `aud` değeri `<dış adres>/mcp`'dir. Yenileme token'ı tek kullanımlıktır.
+  - Bu token'lar yalnızca `/mcp` için geçerlidir; REST'te 403 alır.
 - Her MCP tool çağrısı ve resource okuması `audit_log`'a yazılır (kullanıcı, rol, maskelenmiş argümanlar, sonuç,
   süre). Müdür `GET /api/audit` ile görür.
 
