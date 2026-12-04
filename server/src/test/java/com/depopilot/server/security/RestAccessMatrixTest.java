@@ -6,8 +6,11 @@ import static com.depopilot.server.security.Role.MANAGER;
 import static com.depopilot.server.security.Role.PICKER;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.depopilot.server.security.oauth.OAuthProperties;
 import com.depopilot.server.support.IntegrationTest;
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,6 +26,11 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -30,7 +38,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 /**
  * Rol × REST endpoint yetki matrisi, gerçek imzalı token'larla. İzinli istek 401/403 dışında bir yanıt alır (kayıt
  * yoksa 404 olabilir), izinsiz istek Türkçe 403, token'sız istek 401. Uygulamadaki her {@code /api} endpoint'i bu
- * matriste olmak zorundadır; tabloda olmayan istekler SecurityConfig'te reddedilir.
+ * matriste olmak zorundadır; tabloda olmayan istekler SecurityConfig'te reddedilir. Harici MCP istemcisine OAuth ile
+ * verilen token hiçbir REST endpoint'inde yetki taşımaz (ADR-011).
  */
 class RestAccessMatrixTest extends IntegrationTest {
 
@@ -93,6 +102,12 @@ class RestAccessMatrixTest extends IntegrationTest {
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping mappings;
 
+    @Autowired
+    private JwtEncoder encoder;
+
+    @Autowired
+    private OAuthProperties oauth;
+
     @Test
     void everyEndpointIsInTheMatrix() {
         Set<String> registered = mappings.getHandlerMethods().keySet().stream()
@@ -122,6 +137,20 @@ class RestAccessMatrixTest extends IntegrationTest {
             assertThat(result).hasStatus(HttpStatus.FORBIDDEN)
                     .bodyJson().extractingPath("$.detail").isEqualTo("Bu işlem için yetkiniz yok.");
         }
+    }
+
+    static Stream<Arguments> externalClientCases() {
+        return RULES.keySet().stream().flatMap(endpoint -> Arrays.stream(Role.values())
+                .map(role -> Arguments.of(endpoint, role)));
+    }
+
+    /** Claude veya ChatGPT'ye verilen token yalnızca /mcp içindir; müdür rolünde de REST'te 403 alır. */
+    @ParameterizedTest(name = "{0} / {1}")
+    @MethodSource("externalClientCases")
+    void externalClientTokensHaveNoRestAccess(String endpoint, Role role) {
+        MvcTestResult result = request(endpoint, externalClientToken(user(role)));
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN)
+                .bodyJson().extractingPath("$.detail").isEqualTo("Bu işlem için yetkiniz yok.");
     }
 
     static Stream<String> protectedEndpoints() {
@@ -154,6 +183,24 @@ class RestAccessMatrixTest extends IntegrationTest {
             request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         }
         return request.exchange();
+    }
+
+    /** Yetkilendirme sunucusunun ürettiği biçimde token: {@code iss} sunucu adresi, {@code aud} MCP kaynağı. */
+    private String externalClientToken(CurrentUser user) {
+        Instant now = Instant.now();
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer(oauth.issuer())
+                .audience(Collections.singletonList(oauth.mcpResource()))
+                .subject(user.username())
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(600))
+                .claim(JwtClaims.ROLE, user.role().name())
+                .claim(JwtClaims.CLIENT_ID, "matris-istemci");
+        if (user.customerId() != null) {
+            claims.claim(JwtClaims.CUSTOMER_ID, user.customerId());
+        }
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).type("JWT").build(),
+                claims.build())).getTokenValue();
     }
 
     private static CurrentUser user(Role role) {

@@ -45,6 +45,11 @@ abstract class McpTestSupport {
 
     static final String DATABASE = "depopilot_mcp";
     static final String DEMO_PASSWORD = "test-sifre";
+    /**
+     * Yetkilendirme sunucusunun dış adresi (ör. bir tünel). İsteklerin gittiği {@code localhost:<port>}'tan farklıdır:
+     * token'lardaki ve metadata'daki adresin istekten değil ayardan geldiği böylece sınanır.
+     */
+    static final String PUBLIC_URL = "https://depopilot.test";
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -53,6 +58,7 @@ abstract class McpTestSupport {
         registry.add("spring.datasource.username", db::username);
         registry.add("spring.datasource.password", db::password);
         registry.add("depopilot.seed.demo-user-password", () -> DEMO_PASSWORD);
+        registry.add("depopilot.oauth.public-url", () -> PUBLIC_URL);
         // Süre dolumu işi testlerde çalışmaz: saat ileri sarılınca testin kendisi karar verir (ApprovalFlowTest).
         registry.add("depopilot.approval.expiry-check-interval", () -> "PT24H");
     }
@@ -81,7 +87,11 @@ abstract class McpTestSupport {
 
     /** Kullanıcı adına imzalanmış token ile bağlanmış (initialize edilmiş) istemci. */
     McpSyncClient connect(CurrentUser user) {
-        String token = tokens.issue(user).value();
+        return connect(tokens.issue(user).value());
+    }
+
+    /** Verilen erişim token'ıyla bağlanmış (initialize edilmiş) istemci. */
+    McpSyncClient connect(String token) {
         McpSyncClient client = McpClient.sync(transport(token))
                 .clientInfo(new Implementation("depopilot-test", "1.0.0"))
                 .requestTimeout(Duration.ofSeconds(30))
