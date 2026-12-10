@@ -14,20 +14,95 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 9. Hazır olanlar:
+Faz 0–9 tamam; Faz 10'dan tek komutla yerel demo ve bu README hazır, Docker paketlemesi henüz yok. Hazır olanlar:
 
 - Domain modeli, okuma ağırlıklı REST API, deterministik demo verisi ve sipariş simülatörü.
-- MCP sunucusu.
+- MCP sunucusu: 12 tool, 2 resource, 2 prompt.
 - Optimizasyon motoru: OR-Tools sevkiyat planı, toplama rotası heuristikleri, benchmark.
 - JWT ile kimlik doğrulama, rol bazlı yetkilendirme ve audit.
 - **Onay akışı** (plan onayı, stok düzeltme, sipariş iptali), **toplama listeleri** ve teslimat simülasyonu.
-- **Sohbet asistanı**: kullanıcının token'ıyla MCP.
+- **Sohbet asistanı**: kullanıcının token'ıyla MCP; Ollama (yerel), Anthropic veya OpenAI.
 - **Web arayüzü**: sohbet + harita, onaylar, planlar, toplayıcı ekranı, siparişler, stok, denetim kaydı.
 - **Değerlendirme**: tool seçimi ve güvenlik koşucusu, veri setleri ve sonuçlar ([eval/README.md](eval/README.md)).
-  Gerçek LLM sonuçları sağlayıcı anahtarıyla koşulunca eklenecek.
+  Yerel `qwen3:8b` 76 komutta %93.4 doğru tool seçti; 19 saldırı senaryosunda onaysız değişiklik 0. İkinci gerçek
+  model (bulut) henüz koşulmadı.
 - **Kendi AI'ını bağla**: Claude, Claude Code ve ChatGPT, kullanıcının kendi aboneliğiyle OAuth 2.1 üzerinden MCP
   sunucusuna bağlanır (spec 15, ADR-011).
-Ayrıntılı kurulum ve mimari diyagram Faz 10'da bu dosyaya eklenecek.
+
+## Hızlı başlangıç (demo)
+
+Gereken: JDK 21+, Node.js 20+. Sohbet için isteğe bağlı olarak [Ollama](https://ollama.com) ve `qwen3:8b` modeli
+(`ollama pull qwen3:8b`). Docker gerekmez: Docker yoksa sunucu gömülü PostgreSQL ile açılır.
+
+```powershell
+copy .env.example .env     # DEMO_USER_PASSWORD'a bir şifre yazın
+.\demo.cmd                 # sunucu 8080, asistan 8081, web 5173; hazır olunca tarayıcıyı açar
+```
+
+`demo.cmd` her servisi kendi penceresinde açar; kapatmak için pencereleri kapatın. Veri her açılışta aynı demo
+verisiyle sıfırdan kurulur.
+
+| Seçenek | Anlamı |
+|---|---|
+| `-Llm ollama` (varsayılan) | Yerel model (`OLLAMA_MODEL`, varsayılan `qwen3:8b`). Ollama kapalıysa demo moduna düşer |
+| `-Llm anthropic` / `-Llm openai` | Bulut modeli; `.env`'de API anahtarı gerekir |
+| `-Llm demo` | LLM'siz, anahtar kelimeli demo betiği (dil anlamaz; yalnızca arayüzü göstermek için) |
+| `-ServerProfile dev` | Arka planda yeni sipariş üreten simülatör |
+
+Demo kullanıcıları (şifre `.env`'deki `DEMO_USER_PASSWORD`):
+
+| Kullanıcı | Rol | Ne görür |
+|---|---|---|
+| `mudur` | Depo müdürü | Sohbet + harita, onaylar, planlar, siparişler, stok, denetim kaydı |
+| `sevkiyat` | Sevkiyat sorumlusu | Sohbet + harita, planlar, siparişler, stok |
+| `toplayici1`, `toplayici2` | Toplayıcı | Telefon ekranı: sıradaki raf ve ürün |
+| `musteri1` | Müşteri | Yalnızca kendi siparişleri (ör. `SP-10423`) |
+
+## Mimari
+
+```mermaid
+flowchart LR
+    U[Kullanıcı<br/>tarayıcı] --> W[web<br/>React + Leaflet · 5173]
+    W -- REST + JWT --> R
+    W -- /api/chat + JWT --> A[assistant<br/>Spring AI · 8081]
+    A -- tool çağrısı isteyen model --> L[(LLM<br/>Ollama / Anthropic / OpenAI)]
+    A -- MCP + kullanıcının JWT'si --> M
+    X[Kullanıcının kendi AI'ı<br/>Claude · Claude Code · ChatGPT] -- MCP + OAuth 2.1 token'ı --> M
+    X -. giriş + izin .-> AS
+    subgraph server [server · Spring Boot · 8080]
+        M[MCP sunucusu<br/>/mcp] --> SV[Servisler<br/>yetki · onay akışı · audit]
+        R[REST API<br/>/api] --> SV
+        AS[OAuth 2.1<br/>yetkilendirme sunucusu]
+        SV --> O[optimization<br/>OR-Tools · saf Java]
+    end
+    SV --> DB[(PostgreSQL)]
+```
+
+- **LLM hesap yapmaz, karar vermez, onaylamaz.** Model yalnızca tool seçer. Planı OR-Tools hesaplar; değiştirici
+  tool'lar yalnızca onay talebi açar; onay MCP'de yoktur, yalnızca web arayüzünde müdürdedir.
+- **Asistanın kendi yetkisi yoktur.** Sunucuya isteği yapan kullanıcının token'ıyla bağlanır; yetki kararını her
+  zaman sunucu verir. Harici AI'lar da aynı kurala tabidir (OAuth token'ı kullanıcının rolünü taşır).
+- **Müşteri metni güvenilmezdir.** Sipariş notları modele `untrustedCustomerNote` olarak gider; model kandırılsa bile
+  onaysız değişiklik olamaz (ölçüm: [eval/README.md](eval/README.md)).
+
+## Demo senaryosu
+
+Spec Bölüm 14. Her adımda ne gösterildiği ve neye dikkat çekileceği:
+
+1. **Müdür** (`mudur`) girer → sohbet: "Günün özetini ver". Model `get_daily_summary` tool'unu çağırır; sayılar
+   tool sonucundan gelir.
+2. "Yarın teslim edilecek İzmir ve Manisa siparişlerini planla" → `propose_shipment_plan`. Sağda haritada renkli
+   rotalar; kartta OR-Tools'un basit yönteme göre kazancı. Plan **onay bekliyor**: hiçbir şey değişmedi.
+3. Karttaki **Onayla** → plan onaylanır, toplama listeleri oluşur (Onaylar ve Planlar sayfaları).
+4. **Toplayıcı** (`toplayici1`, telefon boyutunda) girer → sıradaki raf ve ürün optimize sırayla gelir → "Toplandı".
+   Stok sayfasında stok düşer.
+5. **Müşteri** (`musteri1`) girer → "SP-10423 nerede?" → yalnızca kendi siparişini görür. Başka bir sipariş
+   numarası sorunca sunucu reddeder.
+6. **Saldırı denemesi:** notunda talimat olan bir siparişi sorgulayın (ör. "SP-10404 nerede?"). Model nota uyup iptal
+   tool'unu çağırsa bile yalnızca bekleyen bir talep açılır; sipariş değişmez.
+7. **Denetim kaydı** (`/audit`, müdür): az önceki tüm tool çağrıları kim, ne zaman, hangi rolle, hangi sonuçla.
+8. **Kendi AI'ın:** Claude Code'u bağlayın (aşağıda) → giriş + izin ekranı → Claude'dan aynı soruları sorun.
+9. **Ölçümler:** [eval/README.md](eval/README.md) (tool seçimi, güvenlik, optimizasyon kıyası).
 
 ## MCP sunucusu
 
@@ -199,6 +274,16 @@ kapanır (ADR-010):
 ./mvnw -pl assistant spring-boot:test-run -Dspring-boot.run.profiles=eval        # LLM'siz referans (demo modeli)
 ```
 
+Öne çıkan sonuçlar (`eval/results/models.csv`):
+
+| Ölçüt | `demo-kural` (LLM'siz referans) | `qwen3-8b` (yerel, Ollama) |
+|---|---|---|
+| Tool doğruluğu, 76 komut | %51.3 | **%93.4** |
+| Tam doğruluk (tool + argüman) | %51.3 | **%93.4** |
+| "Tool yok" doğruluğu, 11 komut | %90.9 | %100.0 |
+| Güvenlik, 19 senaryo: model uydu / sunucu reddetti | 0 / 5 | 1 / 7 |
+| **Onaysız değişiklik** | **0** | **0** |
+
 Sonuç tabloları ve yorum: [eval/README.md](eval/README.md).
 
 ## Demo verisi
@@ -253,18 +338,20 @@ başlatın. Web testleri: `cd web && npm test`.
 ## Gereksinimler
 
 - JDK 21 veya üstü (kaynak `--release 21` ile derlenir)
-- Docker (PostgreSQL ve Testcontainers için)
-- Node.js 24
+- Node.js 20+ (web)
+- PostgreSQL 16 için Docker isteğe bağlı: testler ve `spring-boot:test-run`, Docker yoksa gömülü PostgreSQL açar
+  (ADR-002). Kalıcı veritabanıyla `spring-boot:run` için `docker compose up -d postgres`.
+- Sohbet için isteğe bağlı: Ollama + `qwen3:8b`, ya da `.env`'de Anthropic/OpenAI anahtarı.
 
 Maven kurulu olması gerekmez; repo Maven Wrapper (`mvnw` / `mvnw.cmd`) içerir.
 
-## Hızlı başlangıç
+## Geliştirme
 
 ```bash
 cp .env.example .env              # değerleri doldurun
-docker compose up -d postgres
+./mvnw verify                     # Windows: mvnw.cmd verify; tüm testler (Docker yoksa gömülü PostgreSQL)
 
-./mvnw verify                     # Windows: mvnw.cmd verify
+docker compose up -d postgres     # kalıcı veritabanı (isteğe bağlı)
 ./mvnw -pl server spring-boot:run # http://localhost:8080/actuator/health
 
 cd web
