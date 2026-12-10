@@ -91,6 +91,15 @@ spring:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         model: ${OLLAMA_MODEL:qwen3:8b}
+        # qwen3 varsayılan olarak "düşünme" modunda uzun bir gerekçe üretir. Tool seçimi için gerekmez ve yanıtı
+        # 8 GB'lık bir GPU'da dakikalara uzatır.
+        think: false
+        # Ollama'nın varsayılanı 4096 token; 12 tool şeması + sistem mesajı + tool sonucu buna sığmıyor.
+        num-ctx: ${OLLAMA_NUM_CTX:8192}
+        # Model GPU'da kalır; boşta 5 dakika sonra boşaltılıp ilk yanıtta yeniden yüklenmez.
+        keep-alive: 30m
+        # Yanıt başına üst sınır (Ollama varsayılanı sınırsız): küçük model döngüye girerse istek takılmaz.
+        num-predict: 1500
 
 ---
 # Değerlendirme koşucusu (Faz 9, ADR-010): bir sağlayıcı profiliyle birlikte açılır, ör. "anthropic,eval".
