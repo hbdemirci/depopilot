@@ -7,6 +7,7 @@ import { useCurrentUser } from '../auth/useSession.ts'
 import { AttachmentCards } from '../chat/AttachmentCards.tsx'
 import { loadChatHistory, saveChatHistory, type ChatHistory, type ChatMessage } from '../chat/chatStorage.ts'
 import { LazyPlanMap } from '../components/LazyPlanMap.tsx'
+import { RichText } from '../components/RichText.tsx'
 import { Button, ErrorMessage, Loading } from '../components/ui.tsx'
 import { errorMessage } from '../lib/errors.ts'
 
@@ -138,7 +139,7 @@ export function ChatPage() {
                       <ErrorMessage error={new Error(message.text)} />
                     ) : (
                       <p className="rounded-2xl rounded-bl-sm bg-slate-100 px-3.5 py-2 text-sm whitespace-pre-wrap text-slate-900">
-                        {message.text}
+                        <RichText text={message.text} />
                       </p>
                     )}
                     {message.attachments.length > 0 && (
