@@ -25,6 +25,6 @@ export async function login(username: string, password: string) {
 export function logout() {
   const username = sessionStore.get()?.user.username
   if (username) clearChatHistory(username)
-  sessionStore.clear()
+  sessionStore.clear(true)
   queryClient.clear()
 }

@@ -2,14 +2,19 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import type { Role } from '../api/types.ts'
 import { homePath } from '../auth/roles.ts'
+import { sessionStore } from '../auth/session.ts'
 import { useSession } from '../auth/useSession.ts'
 
-/** Oturum yoksa giriş sayfasına; dönüşte istenen sayfaya geri gelinir. */
+/**
+ * Oturum yoksa giriş sayfasına; dönüşte istenen sayfaya geri gelinir. Kullanıcı Çıkış'a bastıysa dönüş adresi
+ * taşınmaz: sonraki kullanıcı (ör. müdürden sonra toplayıcı) kendi ana sayfasına düşer.
+ */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const session = useSession()
   const location = useLocation()
   if (!session) {
-    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+    const state = sessionStore.endedByUser() ? undefined : { from: location.pathname + location.search }
+    return <Navigate to="/login" replace state={state} />
   }
   return children
 }

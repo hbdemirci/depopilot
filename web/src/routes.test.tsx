@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { mockApi } from './test/http.ts'
@@ -49,6 +49,30 @@ describe('giriş ve yönlendirme', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
     expect(await screen.findByRole('region', { name: 'Sohbet' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/chat')
+  })
+
+  it('sends the next user to their own home page after an explicit logout', async () => {
+    mockApi({
+      'POST /api/auth/login': {
+        body: {
+          accessToken: 'jwt',
+          tokenType: 'Bearer',
+          expiresIn: 3600,
+          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+          user: testUser('PICKER', 'toplayici1'),
+        },
+      },
+      'GET /api/picking/my-tasks': { body: { lists: [], tasks: [], totalTodo: 0 } },
+    })
+    // Müdür sohbetteyken çıkar; toplayıcı da sohbeti açabilir ama kendi görev ekranına düşmeli.
+    const { router } = renderApp('/chat', 'MANAGER')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Çıkış' })[0])
+    expect(router.state.location.pathname).toBe('/login')
+
+    await userEvent.type(screen.getByLabelText('Kullanıcı adı'), 'toplayici1')
+    await userEvent.type(screen.getByLabelText('Şifre'), 'sifre')
+    await userEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/picker'))
   })
 
   it('shows the server message when login fails', async () => {

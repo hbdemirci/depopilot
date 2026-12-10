@@ -14,6 +14,9 @@ const STORAGE_KEY = 'depopilot.session'
 type Listener = () => void
 const listeners = new Set<Listener>()
 let current: Session | null = read()
+// Oturumu kullanıcı mı kapattı (Çıkış), yoksa süresi mi doldu / sunucu mu reddetti (401)? Yalnızca ikincisinde
+// giriş sonrası kalınan sayfaya dönülür; elle çıkıştan sonra giren kullanıcı kendi ana sayfasına gider.
+let endedByUser = false
 
 function read(): Session | null {
   try {
@@ -47,16 +50,23 @@ export const sessionStore = {
   },
 
   set(login: LoginResponse) {
+    endedByUser = false
     current = { token: login.accessToken, expiresAt: login.expiresAt, user: login.user }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(current))
     emit()
   },
 
-  clear() {
+  clear(byUser = false) {
     if (current === null) return
+    endedByUser = byUser
     current = null
     sessionStorage.removeItem(STORAGE_KEY)
     emit()
+  },
+
+  /** Son oturumu kullanıcı mı kapattı (Çıkış)? */
+  endedByUser(): boolean {
+    return endedByUser
   },
 
   subscribe(listener: Listener): () => void {
