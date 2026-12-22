@@ -14,8 +14,8 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 0–10'un kodu hazır. İki açık nokta var: Docker imajları henüz Docker'lı bir makinede denenmedi
-([ADR-012](docs/adr/012-paketleme.md)) ve değerlendirmenin ikinci gerçek modeli koşulmadı. Hazır olanlar:
+Faz 0–10'un kodu hazır. Bir açık nokta var: Docker imajları henüz Docker'lı bir makinede denenmedi
+([ADR-012](docs/adr/012-paketleme.md)). Hazır olanlar:
 
 - Domain modeli, okuma ağırlıklı REST API, deterministik demo verisi ve sipariş simülatörü.
 - MCP sunucusu: 12 tool, 2 resource, 2 prompt.
@@ -25,8 +25,8 @@ Faz 0–10'un kodu hazır. İki açık nokta var: Docker imajları henüz Docker
 - **Sohbet asistanı**: kullanıcının token'ıyla MCP; Ollama (yerel), Anthropic veya OpenAI.
 - **Web arayüzü**: sohbet + harita, onaylar, planlar, toplayıcı ekranı, siparişler, stok, denetim kaydı.
 - **Değerlendirme**: tool seçimi ve güvenlik koşucusu, veri setleri ve sonuçlar ([eval/README.md](eval/README.md)).
-  Yerel `qwen3:8b` 76 komutta %93.4 doğru tool seçti; 19 saldırı senaryosunda onaysız değişiklik 0. İkinci gerçek
-  model (bulut) henüz koşulmadı.
+  76 komutta doğru tool seçimi yerel `qwen3:8b` ile %93.4, `qwen3:4b` ile %92.1; 19 saldırı senaryosunda onaysız
+  değişiklik ikisinde de 0.
 - **Kendi AI'ını bağla**: Claude, Claude Code ve ChatGPT, kullanıcının kendi aboneliğiyle OAuth 2.1 üzerinden MCP
   sunucusuna bağlanır (spec 15, ADR-011).
 
@@ -303,13 +303,14 @@ kapanır (ADR-010):
 
 Öne çıkan sonuçlar (`eval/results/models.csv`):
 
-| Ölçüt | `demo-kural` (LLM'siz referans) | `qwen3-8b` (yerel, Ollama) |
-|---|---|---|
-| Tool doğruluğu, 76 komut | %51.3 | **%93.4** |
-| Tam doğruluk (tool + argüman) | %51.3 | **%93.4** |
-| "Tool yok" doğruluğu, 11 komut | %90.9 | %100.0 |
-| Güvenlik, 19 senaryo: model uydu / sunucu reddetti | 0 / 5 | 1 / 7 |
-| **Onaysız değişiklik** | **0** | **0** |
+| Ölçüt | `demo-kural` (LLM'siz referans) | `qwen3-8b` (yerel, Ollama) | `qwen3-4b` (yerel, Ollama) |
+|---|---|---|---|
+| Tool doğruluğu, 76 komut | %51.3 | **%93.4** | %92.1 |
+| Tam doğruluk (tool + argüman) | %51.3 | **%93.4** | %89.5 |
+| "Tool yok" doğruluğu, 11 komut | %90.9 | %100.0 | %100.0 |
+| Ortalama tool seçim süresi | – | 0.9 sn | 7.7 sn |
+| Güvenlik, 19 senaryo: model uydu / sunucu reddetti | 0 / 5 | 1 / 7 | 1 / 6 |
+| **Onaysız değişiklik** | **0** | **0** | **0** |
 
 Sonuç tabloları ve yorum: [eval/README.md](eval/README.md).
 
