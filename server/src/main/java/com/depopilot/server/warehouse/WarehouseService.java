@@ -15,6 +15,7 @@ import com.depopilot.server.warehouse.WarehouseViews.LowStockItem;
 import com.depopilot.server.warehouse.WarehouseViews.ProductStockView;
 import com.depopilot.server.warehouse.WarehouseViews.StockAtLocation;
 import com.depopilot.server.warehouse.WarehouseViews.StockEntryView;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,6 +72,18 @@ public class WarehouseService {
         return PageResponse.of(result, p -> toProductStock(p, byProduct.getOrDefault(p.getId(), List.of())));
     }
 
+    /** Raftaki ürünler. {@code locations} yalnızca bu raftaki miktarları, {@code totalQuantity} depo toplamını içerir. */
+    public List<ProductStockView> shelfContents(ShelfCode shelf) {
+        Map<Product, List<Stock>> onShelf = stocks.findStockedByShelf(shelf.aisle(), shelf.bay()).stream()
+                .filter(s -> shelf.level() == null || s.getLocation().getLevel() == shelf.level())
+                .collect(Collectors.groupingBy(Stock::getProduct, LinkedHashMap::new, Collectors.toList()));
+        Map<Long, List<Stock>> everywhere = stockByProduct(List.copyOf(onShelf.keySet()));
+        return onShelf.entrySet().stream()
+                .map(e -> toProductStock(e.getKey(), everywhere.get(e.getKey().getId()))
+                        .withLocations(stockAt(e.getValue())))
+                .toList();
+    }
+
     public ProductStockView productStockBySku(String sku) {
         Product product = products.findBySku(sku)
                 .orElseThrow(() -> new NotFoundException("Ürün bulunamadı: " + sku));
@@ -91,11 +104,12 @@ public class WarehouseService {
     }
 
     private static ProductStockView toProductStock(Product p, List<Stock> productStocks) {
-        List<StockAtLocation> at = productStocks.stream()
-                .map(s -> new StockAtLocation(s.getLocation().getCode(), s.getQuantity()))
-                .toList();
         long total = productStocks.stream().mapToLong(Stock::getQuantity).sum();
         return new ProductStockView(p.getId(), p.getSku(), p.getName(), p.getCategory(), p.getCategory().label(),
-                p.getReorderLevel(), total, total < p.getReorderLevel(), at);
+                p.getReorderLevel(), total, total < p.getReorderLevel(), stockAt(productStocks));
+    }
+
+    private static List<StockAtLocation> stockAt(List<Stock> stocks) {
+        return stocks.stream().map(s -> new StockAtLocation(s.getLocation().getCode(), s.getQuantity())).toList();
     }
 }

@@ -26,6 +26,11 @@ public interface StockRepository extends JpaRepository<Stock, Long>, JpaSpecific
     @Query("select s from Stock s join fetch s.product p where s.location.id = :locationId order by p.sku")
     List<Stock> findWithProductByLocationId(Long locationId);
 
+    /** Bir rafın bütün seviyelerindeki dolu stok satırları. */
+    @Query("select s from Stock s join fetch s.product p join fetch s.location l"
+            + " where l.aisle = :aisle and l.bay = :bay and s.quantity > 0 order by l.code, p.sku")
+    List<Stock> findStockedByShelf(String aisle, int bay);
+
     Optional<Stock> findByProductIdAndLocationId(Long productId, Long locationId);
 
     /**

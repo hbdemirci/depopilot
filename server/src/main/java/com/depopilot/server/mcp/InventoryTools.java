@@ -15,11 +15,13 @@ import com.depopilot.server.mcp.McpViews.ProductMatch;
 import com.depopilot.server.common.InvalidInputException;
 import com.depopilot.server.security.AccessGuard;
 import com.depopilot.server.security.CurrentUser;
+import com.depopilot.server.warehouse.ShelfCode;
 import com.depopilot.server.warehouse.StockAdjustmentPayload;
 import com.depopilot.server.warehouse.StockAdjustmentService;
 import com.depopilot.server.warehouse.StockAdjustmentService.AdjustmentRequest;
 import com.depopilot.server.warehouse.WarehouseService;
 import com.depopilot.server.warehouse.WarehouseViews.LowStockItem;
+import com.depopilot.server.warehouse.WarehouseViews.ProductStockView;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.util.List;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -45,24 +47,39 @@ class InventoryTools {
 
     @McpTool(name = "find_product", title = "Ürün ve raf stoğu ara",
             description = """
-                    Ürünleri SKU veya ad ile arar; her ürünün toplam stoğunu ve hangi raf lokasyonunda kaç adet \
-                    olduğunu döner. "Kablosuz kulaklık nerede?", "ELK-1006'dan kaç tane var?", "matkap hangi \
-                    rafta?" gibi sorularda kullan. Arama Türkçe karakter ve büyük/küçük harf duyarsızdır; en fazla \
+                    Ürünleri SKU, ad ya da raf kodu ile arar; her ürünün toplam stoğunu ve hangi raf lokasyonunda \
+                    kaç adet olduğunu döner. "Kablosuz kulaklık nerede?", "ELK-1006'dan kaç tane var?", "matkap \
+                    hangi rafta?", "B-07 rafında ne var?" gibi sorularda kullan. Arama Türkçe karakter ve büyük/küçük harf duyarsızdır; en fazla \
                     20 ürün döner, fazlası varsa hasMore=true olur.""",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true,
                     openWorldHint = false))
     public CallToolResult findProduct(
-            @McpToolParam(description = "SKU (ör. ELK-1006) ya da ürün adının bir kısmı (ör. kulaklık)")
+            @McpToolParam(description = "SKU (ör. ELK-1006), ürün adının bir kısmı (ör. kulaklık) ya da raf kodu "
+                    + "(ör. B-07 veya B-07-2)")
             String query) {
         return runner.run("find_product", AuditArguments.of("query", query), () -> {
             accessGuard.require(MANAGER, DISPATCHER, PICKER);
             String text = ToolArguments.requireText(query, "query");
+            var shelf = ShelfCode.parse(text);
+            if (shelf.isPresent()) {
+                return shelfResult(shelf.get());
+            }
             var page = warehouse.productStock(text, null, 0, McpToolRunner.MAX_ITEMS);
             List<ProductMatch> items = page.items().stream().map(ProductMatch::from).toList();
             String message = items.isEmpty() ? "'" + text + "' ile eşleşen ürün bulunamadı." : null;
             return new FindProductResult(text, page.totalItems(), items, page.hasMore(), message,
                     page.items().stream().map(p -> Ref.product(p.id(), p.sku())).toList());
         });
+    }
+
+    private FindProductResult shelfResult(ShelfCode shelf) {
+        List<ProductStockView> all = warehouse.shelfContents(shelf);
+        List<ProductStockView> shown = all.stream().limit(McpToolRunner.MAX_ITEMS).toList();
+        String message = all.isEmpty() ? shelf.code() + " rafında ürün yok."
+                : shelf.code() + " rafındaki ürünler. locations yalnızca bu raftaki miktarı, totalQuantity depodaki "
+                        + "toplam stoğu gösterir.";
+        return new FindProductResult(shelf.code(), all.size(), shown.stream().map(ProductMatch::from).toList(),
+                all.size() > shown.size(), message, shown.stream().map(p -> Ref.product(p.id(), p.sku())).toList());
     }
 
     @McpTool(name = "list_low_stock", title = "Kritik stok listesi",

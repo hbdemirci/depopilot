@@ -142,6 +142,22 @@ class McpServerIntegrationTest extends McpTestSupport {
     }
 
     @Test
+    void findProductListsShelfContents() {
+        // Spec'in örnek sorusu: "B-07 rafında ne var?"
+        var shelf = json(call("find_product", Map.of("query", "b-07 rafı")));
+        shelf.extractingPath("$.query").isEqualTo("B-07");
+        shelf.extractingPath("$.items[*].locations[*].location").asArray().isNotEmpty()
+                .contains(SeedGenerator.DEMO_LOCATION_CODE).allMatch(l -> l.toString().startsWith("B-07-"));
+
+        var location = json(call("find_product", Map.of("query", SeedGenerator.DEMO_LOCATION_CODE)));
+        location.extractingPath("$.items[*].locations[*].location").asArray().isNotEmpty()
+                .containsOnly(SeedGenerator.DEMO_LOCATION_CODE);
+
+        json(call("find_product", Map.of("query", "J-99"))).extractingPath("$.message")
+                .isEqualTo("J-99 rafında ürün yok.");
+    }
+
+    @Test
     void lowStockIsSortedByShortage() {
         String text = call("list_low_stock", Map.of());
         var json = json(text);
