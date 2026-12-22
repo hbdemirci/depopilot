@@ -1,0 +1,17 @@
+# İmaj derlemelerine yalnızca kaynak kod girer; gizli bilgiler ve yerel derleme çıktıları girmez.
+.git
+.github
+.claude
+.idea
+.vscode
+.env
+.env.*
+**/target
+**/node_modules
+web/dist
+web/coverage
+docs
+eval
+scripts
+*.docx
+*.md

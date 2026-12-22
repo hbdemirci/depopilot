@@ -1,4 +1,10 @@
+# Tüm sistem: docker compose up --build  → http://localhost:3000 (ADR-012)
+# Yalnızca veritabanı (yerel geliştirme): docker compose up -d postgres
 name: depopilot
+
+x-backend: &backend
+  restart: unless-stopped
+  init: true
 
 services:
   postgres:
@@ -10,7 +16,7 @@ services:
       TZ: Europe/Istanbul
       PGTZ: Europe/Istanbul
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -20,5 +26,102 @@ services:
       retries: 10
     restart: unless-stopped
 
+  server:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        MODULE: server
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SERVER_PROFILE:-demo}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-depopilot}
+      POSTGRES_USER: ${POSTGRES_USER:-depopilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde tanımlanmalı}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?DEMO_USER_PASSWORD .env içinde tanımlanmalı}
+      DEPOPILOT_PUBLIC_URL: ${DEPOPILOT_PUBLIC_URL:-http://localhost:8080}
+    ports:
+      - "8080:8080" # MCP istemcileri (Claude Code, tünel) doğrudan buraya bağlanır
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  assistant:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        MODULE: assistant
+    environment:
+      SPRING_PROFILES_ACTIVE: ${ASSISTANT_PROFILE-ollama}
+      DEPOPILOT_SERVER_URL: http://server:8080
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # bilgisayarda kurulu Ollama (OLLAMA_DOCKER_URL)
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+      assistant:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Yerel model, isteğe bağlı: COMPOSE_PROFILES=ollama (.env) ya da docker compose --profile ollama up
+  ollama:
+    image: ollama/ollama:0.40.25
+    profiles: [ollama]
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Modeli bir kez indirir (qwen3:8b ~5 GB) ve çıkar; sonraki açılışlarda volume'den bulur.
+  ollama-pull:
+    image: ollama/ollama:0.40.25
+    profiles: [ollama]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen3:8b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   postgres-data:
+  ollama-models:
