@@ -195,7 +195,7 @@ Roller: M = MANAGER, D = DISPATCHER, P = PICKER, C = CUSTOMER
 | Tool | Açıklama | Roller |
 |---|---|---|
 | `get_daily_summary` | Günün operasyon özeti: duruma göre sipariş sayıları, geciken siparişler, kritik stok sayısı, bekleyen onaylar, müsait araçlar | M, D |
-| `find_product(query)` | SKU veya isimle ürün arar; hangi raflarda kaç adet olduğunu döner | M, D, P |
+| `find_product(query)` | SKU, isim veya raf koduyla ürün arar; hangi raflarda kaç adet olduğunu döner | M, D, P |
 | `list_low_stock()` | Yeniden sipariş seviyesinin altındaki ürünleri döner | M, D |
 | `get_order_status(orderNo)` | Sipariş durumu, kalemleri, varsa atandığı araç ve plan. **CUSTOMER yalnızca kendi siparişlerini görür** | M, D, C |
 | `search_orders(status?, city?, district?, dueDate?, limit?)` | Filtreli sipariş arama | M, D |

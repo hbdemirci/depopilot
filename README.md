@@ -14,7 +14,8 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 0–9 tamam; Faz 10'dan tek komutla yerel demo ve bu README hazır, Docker paketlemesi henüz yok. Hazır olanlar:
+Faz 0–10'un kodu hazır. İki açık nokta var: Docker imajları henüz Docker'lı bir makinede denenmedi
+([ADR-012](docs/adr/012-paketleme.md)) ve değerlendirmenin ikinci gerçek modeli koşulmadı. Hazır olanlar:
 
 - Domain modeli, okuma ağırlıklı REST API, deterministik demo verisi ve sipariş simülatörü.
 - MCP sunucusu: 12 tool, 2 resource, 2 prompt.
@@ -57,6 +58,29 @@ Demo kullanıcıları (şifre `.env`'deki `DEMO_USER_PASSWORD`):
 | `sevkiyat` | Sevkiyat sorumlusu | Sohbet + harita, planlar, siparişler, stok |
 | `toplayici1`, `toplayici2` | Toplayıcı | Telefon ekranı: sıradaki raf ve ürün |
 | `musteri1` | Müşteri | Yalnızca kendi siparişleri (ör. `SP-10423`) |
+
+## Docker ile çalıştırma
+
+Gereken: yalnızca Docker (Compose v2). Java ve Node gerekmez.
+
+```bash
+cp .env.example .env        # POSTGRES_PASSWORD ve DEMO_USER_PASSWORD'u değiştirin
+docker compose up --build   # web http://localhost:3000 · MCP http://localhost:8080/mcp
+```
+
+`.env.example` yerel modeli açık verir: ilk açılışta `qwen3:8b` iner (~5 GB); inene kadar sohbet yanıt vermez, diğer
+sayfalar çalışır. Diğer seçenekler (`.env`):
+
+| İstenen | Ayar |
+|---|---|
+| Bilgisayarda kurulu Ollama (GPU'yu doğrudan kullanır) | `COMPOSE_PROFILES=` ve `OLLAMA_DOCKER_URL=http://host.docker.internal:11434` |
+| Bulut modeli | `COMPOSE_PROFILES=`, `ASSISTANT_PROFILE=anthropic` (ya da `openai`) ve API anahtarı |
+| Sohbetsiz | `COMPOSE_PROFILES=` ve `ASSISTANT_PROFILE=` |
+
+Veri kalıcıdır ve demo tarihleri ilk açılış gününe göredir. **Sunum günü veriyi yenileyin:** `docker compose down -v`
+ve yeniden `up` (indirilen modeli de siler), ya da müdür token'ıyla `POST /api/admin/demo/reset`.
+
+Duman testi: `DEMO_USER_PASSWORD=... scripts/smoke-test.sh`.
 
 ## Mimari
 

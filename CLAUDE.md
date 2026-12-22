@@ -27,6 +27,8 @@ Windows'ta `mvnw.cmd`, Linux/macOS'ta `./mvnw` kullan. PowerShell'de noktalı `-
 | assistant'ı LLM'siz demo modeliyle çalıştır (8081) | `./mvnw -pl assistant spring-boot:test-run` (anahtar kelimeli `DemoScript`, yalnızca test kaynakları) |
 | Değerlendirme (tool seçimi + güvenlik) | `./mvnw -pl assistant spring-boot:run -Dspring-boot.run.profiles=anthropic,eval` (`ollama,eval -Ddepopilot.eval.temperature=0`; LLM'siz: `spring-boot:test-run -Dspring-boot.run.profiles=eval`); temiz `demo` sunucusu açık olmalı → `eval/results/*.csv` (ADR-010) |
 | Uçtan uca testler | `./mvnw -pl server,assistant,e2e verify -Dtest=AssistantEndToEndTest -Dsurefire.failIfNoSpecifiedTests=false` |
+| Tüm sistem Docker'da (web 3000, MCP 8080) | `docker compose up --build` (`.env`: `POSTGRES_PASSWORD`, `DEMO_USER_PASSWORD`; ADR-012) |
+| Duman testi (LLM'siz, çalışan sisteme karşı) | `DEMO_USER_PASSWORD=... scripts/smoke-test.sh <web> <sunucu>` |
 | PostgreSQL | `docker compose up -d postgres` (önce `.env.example` → `.env`) |
 | Web geliştirme (5173) | `cd web && npm ci && npm run dev` |
 | Web build / lint / test | `cd web && npm run build` / `npm run lint` / `npm test` (Vitest) |
@@ -43,7 +45,8 @@ e2e/               # Yalnızca test: gerçek server + asistanın sohbet çekirde
 web/               # React + Vite + TypeScript (strict)
 eval/              # Değerlendirme veri seti ve sonuçları (Faz 9)
 docs/adr/          # Karar kayıtları (NNN-baslik.md)
-docker-compose.yml # Altyapı (şimdilik postgres)
+docker/            # server + assistant ortak Dockerfile (web'inki web/Dockerfile)
+docker-compose.yml # Tüm sistem: postgres, server, assistant, web, isteğe bağlı ollama
 ```
 
 ## Kodlama kuralları
