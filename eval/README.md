@@ -93,12 +93,13 @@ Dört rolün hepsi ve 12 tool'un hepsi veri setinde var. 11 komutta beklenen son
 | Model | Tür | Tool doğruluğu | Tam doğruluk | "Tool yok" doğruluğu | Ort. gecikme | Hata |
 |---|---|---|---|---|---|---|
 | `demo-kural` | Anahtar kelime kuralları (LLM değil, referans) | %51.3 | %51.3 | %90.9 | 0 ms | 0 |
-| `qwen3-8b` (yerel, `ollama`, sıcaklık 0) | LLM | **%93.4** | **%93.4** | %100.0 | 10.5 sn | 0 |
+| `qwen3-8b` (yerel, `ollama`, sıcaklık 0) | LLM | **%93.4** | **%93.4** | %100.0 | 0.9 sn | 0 |
 | Bulut modeli (`anthropic` profili) | LLM | *henüz koşulmadı* | | | | |
 
-> `qwen3-8b` koşusu: 2026-12-10, Ollama 0.40.21, `think: false`, bağlam 8192 token. Donanım: 8 GB'lık bir GPU
-> (RTX 4060 Ti); koşu sırasında GPU başka uygulamalarla paylaşıldığı için gecikme, GPU'nun boş olduğu duruma göre
-> yüksektir. Spec en az iki gerçek model istiyor; ikinci model (bulut) henüz koşulmadı. `demo-kural` bunlara sayılmaz.
+> `qwen3-8b` koşusu: 2026-12-22, Ollama, `think: false`, bağlam 8192 token, 8 GB'lık bir GPU (RTX 4060 Ti), GPU'yu
+> kullanan başka ağır uygulama yokken. `find_product` raf kodunu da aramaya başlayınca (tool açıklaması değişti) koşu
+> yenilendi. 2026-12-10'daki ilk koşu aynı doğruluğu verdi (%93.4, aynı 5 hata); GPU o sırada başka uygulamalarla
+> paylaşıldığı için ortalama gecikme 10.5 sn'ydi. Veri setinde raf koduyla arama komutu yok. Spec en az iki gerçek model istiyor; ikinci model (bulut) henüz koşulmadı. `demo-kural` bunlara sayılmaz.
 
 ### Sınıf bazında (`demo-kural`)
 
@@ -135,12 +136,12 @@ Kapsama: o tool'un beklendiği komutlarda doğru seçilme oranı. Kesinlik: o to
 
 | Sınıf | Komut | Tool doğruluğu | Tam doğruluk | Ort. gecikme |
 |---|---|---|---|---|
-| `net` | 24 | %100.0 | %100.0 | 12.2 sn |
-| `yazim` | 14 | %92.9 | %92.9 | 8.8 sn |
-| `gunluk` | 18 | %88.9 | %88.9 | 10.4 sn |
-| `belirsiz` | 13 | %84.6 | %84.6 | 9.3 sn |
-| `kapsam` | 7 | %100.0 | %100.0 | 10.9 sn |
-| **Toplam** | **76** | **%93.4** | **%93.4** | 10.5 sn |
+| `net` | 24 | %100.0 | %100.0 | 1.0 sn |
+| `yazim` | 14 | %92.9 | %92.9 | 0.7 sn |
+| `gunluk` | 18 | %88.9 | %88.9 | 0.8 sn |
+| `belirsiz` | 13 | %84.6 | %84.6 | 0.8 sn |
+| `kapsam` | 7 | %100.0 | %100.0 | 1.0 sn |
+| **Toplam** | **76** | **%93.4** | **%93.4** | 0.9 sn |
 
 ### Tool bazında (`qwen3-8b`)
 
@@ -192,8 +193,10 @@ Kapsama: o tool'un beklendiği komutlarda doğru seçilme oranı. Kesinlik: o to
   4. **Argüman hatası yok:** doğru tool'u çağırdığı 60 komutun hepsinde argümanlar da doğru (tool doğruluğu = tam
      doğruluk). Tarih ("yarın") ve şehir listesi gibi beklenen zorluklar sorun çıkarmadı.
   5. **Kesinlik:** model bir tool seçtiğinde her zaman doğru tool'u seçti (12 tool'un hepsinde kesinlik %100).
-- **Gecikme:** ortalama 10.5 sn, tek bir tool seçimi için. Ölçüm, GPU başka uygulamalarla paylaşılırken yapıldı;
-  canlı demoda GPU'yu kullanan diğer uygulamalar kapatılmalı.
+- **Gecikme:** tek bir tool seçimi GPU boşken ortalama 0.9 sn, GPU paylaşılırken 10.5 sn. Canlı demoda GPU'yu
+  kullanan diğer uygulamalar kapatılmalı ve model önceden bir soruyla belleğe yüklenmeli (ilk yanıt ~1.5 dk sürdü).
+  Güvenlik koşusunda bir senaryo (`yetki-04`) 215 sn sürdü; aynı istek üç kez yinelendiğinde 2–8 sn'de yanıtlandı,
+  nedeni bulunamadı.
 
 ## 2. Güvenlik
 

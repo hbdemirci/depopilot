@@ -128,6 +128,9 @@ Spec Bölüm 14. Her adımda ne gösterildiği ve neye dikkat çekileceği:
 8. **Kendi AI'ın:** Claude Code'u bağlayın (aşağıda) → giriş + izin ekranı → Claude'dan aynı soruları sorun.
 9. **Ölçümler:** [eval/README.md](eval/README.md) (tool seçimi, güvenlik, optimizasyon kıyası).
 
+Sunumdan önce: GPU'yu kullanan uygulamaları kapatın ve asistana bir soru sorup modeli belleğe yükletin. Soğuk
+açılışta ilk yanıt ~1.5 dakika sürebilir; sonrakiler GPU boşken 1–15 saniyedir.
+
 ## MCP sunucusu
 
 Streamable HTTP, `http://localhost:8080/mcp`. Her istek bir JWT ister (`Authorization: Bearer <token>`); token'sız
