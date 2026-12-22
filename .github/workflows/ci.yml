@@ -23,7 +23,7 @@ jobs:
         run: ./mvnw -B -ntp verify -Ddepopilot.test.db=testcontainers
 
   frontend:
-    name: Frontend (lint + build)
+    name: Frontend (lint + test + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -37,4 +37,19 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
+
+  docker:
+    name: Docker (compose + duman testi)
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-only
+      DEMO_USER_PASSWORD: ci-only
+      ASSISTANT_PROFILE: '' # LLM yok; asistan açılır, sohbet 503 döner
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - run: scripts/smoke-test.sh http://localhost:3000 http://localhost:8080
+      - if: failure()
+        run: docker compose logs --no-color
