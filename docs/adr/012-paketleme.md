@@ -38,5 +38,8 @@ Temiz bir makinede `.env` doldurulup `docker compose up` ile bütün sistem aç�
 - Çıkan iki jar, `.env` okumadan, compose'daki ortam değişkenleriyle ve şifreli gerçek bir PostgreSQL 16'ya karşı
   açıldı. Sağlık denetimi komutu ve duman testi geçti (web tarafında nginx yerine Vite).
 
-**Yapılmayan:** İmajlar derlenmedi, nginx ayarı ve `docker compose up` çalıştırılmadı. Bunlar ilk kez CI'daki `docker`
-işinde ya da Docker kurulu bir makinede sınanacak.
+**CI'da** (GitHub Actions, 2026-12-24, commit `2f2c030`): `docker` işi imajları derledi, `docker compose up` ile
+PostgreSQL, sunucu, asistan ve web'i (nginx) açtı; duman testi geçti. Aynı koşuda backend testleri Testcontainers ile
+geçti.
+
+**Yapılmayan:** Compose'un `ollama` profili ve Docker içinden yerel modelle sohbet denenmedi (CI'da LLM yok).

@@ -14,8 +14,8 @@ Ayrıntılı tasarım: [PROJE_SPEC.md](PROJE_SPEC.md) · Karar kayıtları: [doc
 
 ## Durum
 
-Faz 0–10'un kodu hazır. Bir açık nokta var: Docker imajları henüz Docker'lı bir makinede denenmedi
-([ADR-012](docs/adr/012-paketleme.md)). Hazır olanlar:
+Faz 0–10 tamamlandı. Docker paketi her push'ta CI'da kurulup duman testinden geçirilir; Docker içinde yerel modelle
+sohbet henüz denenmedi ([ADR-012](docs/adr/012-paketleme.md)). Hazır olanlar:
 
 - Domain modeli, okuma ağırlıklı REST API, deterministik demo verisi ve sipariş simülatörü.
 - MCP sunucusu: 12 tool, 2 resource, 2 prompt.
