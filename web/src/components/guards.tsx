@@ -26,8 +26,8 @@ export function RequireRole({ roles, children }: { roles: readonly Role[]; child
   if (!roles.includes(session.user.role)) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
-        <h1 className="text-lg font-semibold">Bu sayfaya erişim yetkiniz yok</h1>
-        <p className="mt-2 text-sm text-slate-600">{session.user.roleLabel} rolü bu sayfayı göremez.</p>
+        <h1 className="text-2xl font-extrabold">Bu sayfaya erişim yetkiniz yok</h1>
+        <p className="mt-2 text-muted">{session.user.roleLabel} rolü bu sayfayı göremez.</p>
       </div>
     )
   }

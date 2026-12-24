@@ -32,7 +32,7 @@ describe('toplayıcı ekranı', () => {
     expect(screen.getByText('Bluetooth hoparlör')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Toplandı' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('B-07-2 · Bluetooth hoparlör × 2 toplandı — SP-10420 hazır.')
+    expect(await screen.findByRole('status')).toHaveTextContent('B-07-2, Bluetooth hoparlör × 2 toplandı. SP-10420 hazır.')
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
   })
 

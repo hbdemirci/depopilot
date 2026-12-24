@@ -7,7 +7,7 @@ export const ROUTE_COLORS = [
   '#7c3aed', // mor
   '#0891b2', // camgöbeği
   '#db2777', // pembe
-  '#4b5563', // gri
+  '#15201c', // siyah
 ] as const
 
 export function routeColor(vehicleIndex: number): string {

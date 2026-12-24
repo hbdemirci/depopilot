@@ -4,13 +4,11 @@ import { FilterBar, type FilterField } from '../components/FilterBar.tsx'
 import { EmptyState, ErrorMessage, Loading, PageHeader, Pagination, Table, Td, Th } from '../components/ui.tsx'
 import { useUrlFilters } from '../lib/useUrlFilters.ts'
 
-const KEYS = ['q', 'locationCode', 'aisle', 'category'] as const
+const KEYS = ['q', 'category', 'locationCode', 'aisle'] as const
 type Key = (typeof KEYS)[number]
 
 const FIELDS: readonly FilterField<Key>[] = [
-  { key: 'q', label: 'Ürün (ad ya da SKU)', placeholder: 'hoparlör' },
-  { key: 'locationCode', label: 'Raf kodu', placeholder: 'B-07-2' },
-  { key: 'aisle', label: 'Koridor', placeholder: 'B' },
+  { key: 'q', label: 'Ürün adı ya da kodu', placeholder: 'hoparlör' },
   {
     key: 'category',
     label: 'Kategori',
@@ -25,6 +23,11 @@ const FIELDS: readonly FilterField<Key>[] = [
   },
 ]
 
+const MORE: readonly FilterField<Key>[] = [
+  { key: 'locationCode', label: 'Raf kodu', placeholder: 'B-07-2' },
+  { key: 'aisle', label: 'Koridor', placeholder: 'B' },
+]
+
 export function StockPage() {
   const { values, page, apply, setPage } = useUrlFilters(KEYS)
   const stock = useQuery({
@@ -36,7 +39,7 @@ export function StockPage() {
   return (
     <>
       <PageHeader title="Stok" />
-      <FilterBar fields={FIELDS} values={values} onApply={apply} />
+      <FilterBar fields={FIELDS} more={MORE} values={values} onApply={apply} />
       {stock.isPending && <Loading />}
       {stock.isError && <ErrorMessage error={stock.error} />}
       {stock.data && stock.data.items.length === 0 && <EmptyState>Filtreye uyan stok kaydı yok.</EmptyState>}
@@ -45,22 +48,21 @@ export function StockPage() {
           <Table>
             <thead>
               <tr>
-                <Th>Raf</Th>
-                <Th>SKU</Th>
                 <Th>Ürün</Th>
-                <Th>Kategori</Th>
+                <Th>Raf</Th>
                 <Th className="text-right">Adet</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {stock.data.items.map((entry) => (
-                <tr key={entry.id} className="hover:bg-slate-50">
-                  <Td className="font-mono font-medium">{entry.locationCode}</Td>
-                  <Td className="font-mono text-xs">{entry.sku}</Td>
-                  <Td>{entry.productName}</Td>
-                  <Td>{entry.categoryLabel}</Td>
-                  <Td className={`text-right font-medium ${entry.quantity === 0 ? 'text-red-700' : ''}`}>
-                    {entry.quantity}
+                <tr key={entry.id}>
+                  <Td>
+                    <span className="font-semibold">{entry.productName}</span>
+                    <span className="block text-muted">{entry.sku}</span>
+                  </Td>
+                  <Td className="font-bold whitespace-nowrap">{entry.locationCode}</Td>
+                  <Td className="text-right text-base font-bold">
+                    {entry.quantity === 0 ? <span className="text-red-700">Tükendi</span> : entry.quantity}
                   </Td>
                 </tr>
               ))}
@@ -69,7 +71,6 @@ export function StockPage() {
           <Pagination
             page={stock.data.page}
             totalPages={stock.data.totalPages}
-            totalItems={stock.data.totalItems}
             onPage={setPage}
           />
         </>

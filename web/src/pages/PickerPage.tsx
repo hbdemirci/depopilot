@@ -2,11 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/endpoints.ts'
 import type { CompletedTask, PickTaskView } from '../api/types.ts'
-import { Button, EmptyState, ErrorMessage, Loading } from '../components/ui.tsx'
-import { formatNumber } from '../lib/format.ts'
+import { Button, EmptyState, ErrorMessage, Loading, Plate } from '../components/ui.tsx'
 
 /**
- * Toplayıcı ekranı (telefon): sıradaki görev büyük puntoyla raf kodu, ürün ve adet; "Toplandı" stoktan düşer ve
+ * Toplayıcı ekranı (telefon): sıradaki görevin raf kodu tabela gibi büyük, altında ürün ve adet; "Toplandı" stoktan düşer ve
  * sıradaki göreve geçer. Sıra sunucudaki optimize edilmiş toplama sırasıdır.
  */
 export function PickerPage() {
@@ -26,38 +25,38 @@ export function PickerPage() {
   })
 
   const current = tasks.data?.tasks[0]
-  const upcoming = tasks.data?.tasks.slice(1, 6) ?? []
+  const upcoming = tasks.data?.tasks.slice(1, 5) ?? []
   const list = current ? tasks.data?.lists.find((l) => l.id === current.pickListId) : undefined
 
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-4">
+    <div className="mx-auto flex max-w-md flex-col gap-5">
+      <h1 className="sr-only">Görevlerim</h1>
       {tasks.isPending && <Loading label="Görevler yükleniyor…" />}
       {tasks.isError && <ErrorMessage error={tasks.error} />}
       {last && (
-        <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          ✓ {last.task.locationCode} · {last.task.productName} × {last.task.quantity} toplandı
-          {last.orderStatus === 'PICKED' ? ` — ${last.task.orderNo} hazır.` : '.'}
+        <p role="status" className="rounded-lg bg-sign-soft px-4 pt-3 pb-2.5 text-sm">
+          {last.task.locationCode}, {last.task.productName} × {last.task.quantity} toplandı
+          {last.orderStatus === 'PICKED' ? `. ${last.task.orderNo} hazır.` : '.'}
         </p>
       )}
       {complete.isError && <ErrorMessage error={complete.error} />}
       {tasks.data && !current && <EmptyState>Bekleyen görevin yok. Yeni liste atandığında burada görünür.</EmptyState>}
       {current && (
-        <section aria-label="Sıradaki görev" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-            Sıradaki görev · {current.sequence}. adım
-          </p>
-          <p className="mt-2 font-mono text-5xl font-bold tracking-tight text-slate-900" aria-label="Raf">
+        <section aria-label="Sıradaki görev">
+          <p className="road-sign px-6 pt-9 pb-6 text-center text-7xl leading-none font-extrabold tracking-tight" aria-label="Raf">
             {current.locationCode}
           </p>
-          <p className="mt-3 text-xl font-semibold text-slate-900">{current.productName}</p>
-          <p className="text-sm text-slate-500">{current.sku}</p>
-          <p className="mt-3 text-4xl font-bold text-blue-700" aria-label="Adet">
-            {current.quantity} adet
-          </p>
-          <p className="mt-1 text-sm text-slate-600">Sipariş {current.orderNo}</p>
+          <div className="flex items-start justify-between gap-4 px-1 pt-5">
+            <div className="min-w-0">
+              <p className="text-2xl leading-tight font-bold">{current.productName}</p>
+              <p className="mt-1 text-muted">Sipariş {current.orderNo}</p>
+            </div>
+            <p className="shrink-0 text-4xl leading-none font-extrabold" aria-label="Adet">
+              {current.quantity} <span className="text-xl font-bold text-muted">adet</span>
+            </p>
+          </div>
           <Button
-            variant="success"
-            className="mt-5 w-full py-4 text-lg"
+            className="mt-6 min-h-16 w-full text-xl"
             disabled={complete.isPending}
             onClick={() => complete.mutate(current)}
           >
@@ -66,35 +65,28 @@ export function PickerPage() {
         </section>
       )}
       {list && (
-        <section aria-label="Liste ilerlemesi" className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
-          <div className="flex justify-between">
-            <span className="font-medium">
-              Liste #{list.id} · {list.vehiclePlate}
-            </span>
-            <span>
-              {list.doneCount}/{list.taskCount}
-            </span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full bg-emerald-500"
+        <section aria-label="Liste ilerlemesi" className="flex items-center gap-3 text-sm text-muted">
+          <Plate>{list.vehiclePlate}</Plate>
+          <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-line">
+            <span
+              className="block h-full rounded-full bg-sign"
               style={{ width: `${list.taskCount === 0 ? 0 : (list.doneCount / list.taskCount) * 100}%` }}
             />
-          </div>
-          <p className="mt-2 text-xs text-slate-500">
-            Toplam bekleyen görev: {tasks.data?.totalTodo} · yürüme mesafesi {formatNumber(list.walkingDistanceM, 0)} m
-          </p>
+          </span>
+          <span className="pt-0.5">
+            {list.doneCount} / {list.taskCount}
+          </span>
         </section>
       )}
       {upcoming.length > 0 && (
         <section aria-label="Sonraki görevler">
-          <h2 className="mb-1 text-sm font-semibold text-slate-700">Sonra</h2>
-          <ol className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm">
+          <h2 className="font-bold">Sırada</h2>
+          <ol className="mt-1 border-t border-line">
             {upcoming.map((task) => (
-              <li key={task.taskId} className="flex items-center justify-between px-3 py-2">
-                <span className="font-mono font-semibold">{task.locationCode}</span>
-                <span className="mx-2 flex-1 truncate text-slate-700">{task.productName}</span>
-                <span className="font-medium">× {task.quantity}</span>
+              <li key={task.taskId} className="flex items-center gap-3 border-b border-line py-2.5">
+                <span className="w-18 font-bold">{task.locationCode}</span>
+                <span className="min-w-0 flex-1 truncate">{task.productName}</span>
+                <span className="font-semibold">× {task.quantity}</span>
               </li>
             ))}
           </ol>

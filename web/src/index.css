@@ -1,7 +1,15 @@
+@import '@fontsource-variable/overpass/wght.css';
 @import 'tailwindcss';
 
+/* Görünüm: yeşil yol tabelası. Yazı tipi Overpass, karayolu tabela yazısından türetilmiş açık kaynaklı bir font. */
 @theme {
-  --font-sans: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Overpass Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --color-sign: #0a5a41;
+  --color-sign-deep: #07432f;
+  --color-sign-soft: #e7f1ec;
+  --color-ink: #15201c;
+  --color-muted: #5b6963;
+  --color-line: #dde4e0;
 }
 
 html {
@@ -14,28 +22,89 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Numaralı durak ve depo işaretleri (Leaflet divIcon). */
-.stop-marker {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  border: 2px solid #fff;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+@layer base {
+  :focus-visible {
+    outline: 3px solid #7cc4a5;
+    outline-offset: 2px;
+  }
 }
 
+/* Tabela: yeşil zemin, içeride ince beyaz çerçeve. */
+.road-sign {
+  background: var(--color-sign);
+  color: #fff;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 5px var(--color-sign),
+    inset 0 0 0 7px #fff;
+}
+
+/* Araç plakası. "TR" yalnızca süstür; ekran okuyucu ve kopyalama plakayı görür. */
+.plate {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--color-ink);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.plate::before {
+  content: 'TR' / '';
+  display: flex;
+  align-items: flex-end;
+  background: #1b4fa8;
+  color: #fff;
+  font-size: 0.55em;
+  padding: 0.3em 0.35em;
+}
+
+.plate > span {
+  padding: 0.32em 0.45em 0.2em;
+}
+
+/* Harita: zemin soluk, rotalar öne çıkar. */
+.leaflet-tile-pane {
+  filter: saturate(0.35) brightness(1.08) contrast(0.86);
+}
+
+.leaflet-container,
+.leaflet-container .leaflet-tooltip {
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.stop-marker,
 .depot-marker {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
   border: 2px solid #fff;
-  background: #0f172a;
   color: #fff;
+  font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 700;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  line-height: 1;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.stop-marker {
+  border-radius: 9999px;
+}
+
+.depot-marker {
+  border-radius: 6px;
+  background: var(--color-ink);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

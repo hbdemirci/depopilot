@@ -15,6 +15,11 @@ export function formatDate(value: string | null | undefined): string {
   return hour ? `${date} ${hour}:${minute}` : date
 }
 
+/** Kısa tarih: içinde bulunulan yıl yazılmaz. "2026-12-04T09:30" → "4 Ara 09:30". */
+export function formatDay(value: string | null | undefined): string {
+  return formatDate(value).replace(` ${new Date().getFullYear()}`, '')
+}
+
 const numberFormats = new Map<number, Intl.NumberFormat>()
 
 export function formatNumber(value: number, fractionDigits = 1): string {
@@ -26,24 +31,7 @@ export function formatNumber(value: number, fractionDigits = 1): string {
   return format.format(value)
 }
 
-/** Oran (0..1) → "%82". */
-export function formatRatio(ratio: number): string {
-  return `%${formatNumber(ratio * 100, 0)}`
-}
-
 /** Yüzde değeri (0..100) → "%82". */
 export function formatPercent(percent: number): string {
   return `%${formatNumber(percent, 0)}`
-}
-
-/** İşaretli fark: -12.34 → "−%12,3", 5 → "+%5". */
-export function formatSignedPercent(percent: number | null): string {
-  if (percent === null || percent === 0) return '%0'
-  const sign = percent < 0 ? '−' : '+'
-  return `${sign}%${formatNumber(Math.abs(percent), 1)}`
-}
-
-export function formatSigned(value: number): string {
-  if (value === 0) return '0'
-  return value < 0 ? `−${Math.abs(value)}` : `+${value}`
 }

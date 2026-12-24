@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatRatio, formatSigned, formatSignedPercent } from './format.ts'
+import { formatDate, formatDay, formatNumber, formatPercent } from './format.ts'
 
 describe('format', () => {
   it('formats server dates without time zone conversion', () => {
@@ -8,12 +8,16 @@ describe('format', () => {
     expect(formatDate(null)).toBe('—')
   })
 
-  it('formats signed differences in Turkish', () => {
-    expect(formatSignedPercent(-18.24)).toBe('−%18,2')
-    expect(formatSignedPercent(5)).toBe('+%5')
-    expect(formatSignedPercent(null)).toBe('%0')
-    expect(formatSigned(-1)).toBe('−1')
-    expect(formatSigned(0)).toBe('0')
-    expect(formatRatio(0.825)).toBe('%83')
+  it('leaves the current year out of short dates', () => {
+    const year = new Date().getFullYear()
+    expect(formatDay(`${year}-12-04`)).toBe('4 Ara')
+    expect(formatDay(`${year}-01-09T07:05:59`)).toBe('9 Oca 07:05')
+    expect(formatDay(`${year - 1}-12-04`)).toBe(`4 Ara ${year - 1}`)
+    expect(formatDay(null)).toBe('—')
+  })
+
+  it('formats numbers and percentages in Turkish', () => {
+    expect(formatNumber(1512.34)).toBe('1.512,3')
+    expect(formatPercent(82.5)).toBe('%83')
   })
 })

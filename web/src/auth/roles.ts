@@ -7,6 +7,8 @@ export interface NavItem {
   path: string
   label: string
   roles: readonly Role[]
+  /** Günlük işte gerekmeyen sayfa: menünün altında, ayrı durur. */
+  secondary?: boolean
 }
 
 // Menü ve sayfa erişimi aynı tablodan. Yetki kararı yine de sunucudadır (SecurityConfig, MCP AccessGuard);
@@ -18,7 +20,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { path: '/plans', label: 'Planlar', roles: STAFF },
   { path: '/orders', label: 'Siparişler', roles: STAFF },
   { path: '/stock', label: 'Stok', roles: ['MANAGER', 'DISPATCHER', 'PICKER'] },
-  { path: '/audit', label: 'Denetim kaydı', roles: ['MANAGER'] },
+  { path: '/audit', label: 'Denetim kaydı', roles: ['MANAGER'], secondary: true },
 ]
 
 export function navItemsFor(role: Role): NavItem[] {

@@ -1,19 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/endpoints.ts'
+import type { ShipmentView } from '../api/types.ts'
 import { useCurrentUser } from '../auth/useSession.ts'
-import { ApprovalSummary } from '../components/ApprovalSummary.tsx'
+import { ApprovalActions } from '../components/ApprovalActions.tsx'
 import { LazyPlanMap } from '../components/LazyPlanMap.tsx'
-import { PlanMetricsCard } from '../components/PlanMetricsCard.tsx'
-import { Badge, Card, ErrorMessage, Loading, PageHeader, Table, Td, Th } from '../components/ui.tsx'
+import { PlanFigures } from '../components/PlanFigures.tsx'
+import { Badge, ErrorMessage, Loading, PageHeader, Plate } from '../components/ui.tsx'
 import { routeColor } from '../lib/colors.ts'
-import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
+import { formatDay, formatNumber, formatPercent } from '../lib/format.ts'
 import { statusTone } from '../lib/status.ts'
 
+/** Plan: üç sayı, onay, harita ve araçlar. Araca basınca rotası haritada öne çıkar, durakları açılır. */
 export function PlanDetailPage() {
   const user = useCurrentUser()
   const id = Number(useParams().id)
   const valid = Number.isInteger(id) && id > 0
+  const [selected, setSelected] = useState<number | null>(null)
   const plan = useQuery({ queryKey: ['plan', id], queryFn: () => api.plan(id), enabled: valid })
   const geoJson = useQuery({ queryKey: ['plan-geojson', id], queryFn: () => api.planGeoJson(id), enabled: valid })
   const actionId = plan.data?.actionId ?? null
@@ -24,94 +28,127 @@ export function PlanDetailPage() {
   })
 
   if (!valid) return <ErrorMessage error={new Error('Geçersiz plan numarası.')} />
+  if (plan.isPending) return <Loading />
+  if (plan.isError) return <ErrorMessage error={plan.error} />
 
+  const { shipments, droppedOrders } = plan.data
   return (
     <>
-      <Link to="/plans" className="text-sm text-blue-700 hover:underline">
-        ← Planlar
-      </Link>
-      {plan.isPending && <Loading />}
-      {plan.isError && <ErrorMessage error={plan.error} />}
-      {plan.data && (
-        <>
-          <PageHeader title={`Plan #${plan.data.id} · ${plan.data.cities.join(', ')}`}>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-              <Badge tone={statusTone(plan.data.status)}>{plan.data.statusLabel}</Badge>
-              Teslim {formatDate(plan.data.deliveryDate)} · {plan.data.createdBy} · {formatDate(plan.data.createdAt)}
-              {plan.data.approvedBy && <> · onaylayan {plan.data.approvedBy}</>}
-            </div>
-          </PageHeader>
-          <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
-            <div className="flex flex-col gap-4">
-              <PlanMetricsCard plan={plan.data} compact />
-              {approval.data && (
-                <Card>
-                  <ApprovalSummary approval={approval.data} />
-                </Card>
-              )}
-              {approval.isError && <ErrorMessage error={approval.error} />}
-            </div>
-            <div className="h-[28rem]">
-              {geoJson.isPending && <Loading label="Harita yükleniyor…" />}
-              {geoJson.isError && <ErrorMessage error={geoJson.error} />}
-              {geoJson.data && <LazyPlanMap geoJson={geoJson.data} className="h-full" />}
-            </div>
-          </div>
-          <h2 className="mt-6 mb-2 text-base font-semibold">Seferler</h2>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Araç</Th>
-                <Th className="text-right">Durak</Th>
-                <Th className="text-right">Sipariş</Th>
-                <Th className="text-right">Mesafe</Th>
-                <Th className="text-right">Ağırlık</Th>
-                <Th className="text-right">Hacim</Th>
-                <Th>Duraklar (sırayla)</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {plan.data.shipments.map((shipment, index) => (
-                <tr key={shipment.id}>
-                  <Td>
-                    <span className="flex items-center gap-2">
-                      <span className="inline-block h-2 w-5 rounded-full" style={{ background: routeColor(index) }} />
-                      <span className="font-medium">{shipment.vehicle.plate}</span>
-                    </span>
-                    <span className="text-xs text-slate-500">{shipment.vehicle.typeLabel}</span>
-                  </Td>
-                  <Td className="text-right">{shipment.stopCount}</Td>
-                  <Td className="text-right">{shipment.orderCount}</Td>
-                  <Td className="text-right">{formatNumber(shipment.distanceKm)} km</Td>
-                  <Td className="text-right">
-                    {formatNumber(shipment.totalWeightKg, 0)} kg
-                    <span className="block text-xs text-slate-500">{formatPercent(shipment.weightUtilizationPct)}</span>
-                  </Td>
-                  <Td className="text-right">
-                    {formatNumber(shipment.totalVolumeM3, 2)} m³
-                    <span className="block text-xs text-slate-500">{formatPercent(shipment.volumeUtilizationPct)}</span>
-                  </Td>
-                  <Td className="text-xs text-slate-600">
-                    {shipment.stops.map((stop) => `${stop.sequence}. ${stop.customerName} (${stop.district})`).join(' → ')}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          {plan.data.droppedOrders.length > 0 && (
-            <>
-              <h2 className="mt-6 mb-2 text-base font-semibold">Plana alınamayan siparişler</h2>
-              <ul className="flex flex-col gap-1 text-sm">
-                {plan.data.droppedOrders.map((dropped) => (
-                  <li key={dropped.orderId}>
-                    <span className="font-medium">{dropped.orderNo}</span> — {dropped.reasonLabel}
+      <PageHeader title={plan.data.cities.join(', ')}>
+        <p className="mt-1 flex flex-wrap items-center gap-x-4 text-muted">
+          <span>Teslim {formatDay(plan.data.deliveryDate)}</span>
+          <span>Plan #{plan.data.id}</span>
+          <Badge tone={statusTone(plan.data.status)}>{plan.data.statusLabel}</Badge>
+        </p>
+      </PageHeader>
+
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <PlanFigures plan={plan.data} large />
+        {approval.isError && <ErrorMessage error={approval.error} />}
+        {approval.data && (
+          <article aria-label={`Onay talebi #${approval.data.id}`}>
+            <ApprovalActions approval={approval.data} />
+          </article>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="h-[24rem] lg:sticky lg:top-6 lg:order-2 lg:h-[calc(100dvh-3rem)] lg:max-h-[44rem]">
+          {geoJson.isPending && <Loading label="Harita yükleniyor…" />}
+          {geoJson.isError && <ErrorMessage error={geoJson.error} />}
+          {geoJson.data && <LazyPlanMap geoJson={geoJson.data} selected={selected} onSelect={setSelected} />}
+        </div>
+        <div>
+          <ul aria-label="Araçlar" className="border-t border-line">
+            {shipments.map((shipment, index) => (
+              <Vehicle
+                key={shipment.id}
+                shipment={shipment}
+                color={routeColor(index)}
+                open={selected === index}
+                onToggle={() => setSelected(selected === index ? null : index)}
+              />
+            ))}
+          </ul>
+          {droppedOrders.length > 0 && (
+            <details className="mt-5">
+              <summary className="cursor-pointer font-semibold">{droppedOrders.length} sipariş plana alınamadı</summary>
+              <ul className="mt-2 text-sm text-muted">
+                {droppedOrders.map((dropped) => (
+                  <li key={dropped.orderId} className="py-1">
+                    <Link
+                      to={`/orders?orderNo=${encodeURIComponent(dropped.orderNo)}`}
+                      className="font-semibold text-sign underline underline-offset-3"
+                    >
+                      {dropped.orderNo}
+                    </Link>{' '}
+                    {dropped.reasonLabel}
                   </li>
                 ))}
               </ul>
-            </>
+            </details>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </>
+  )
+}
+
+function Vehicle({
+  shipment,
+  color,
+  open,
+  onToggle,
+}: {
+  shipment: ShipmentView
+  color: string
+  open: boolean
+  onToggle: () => void
+}) {
+  // Aracı dolduran, iki orandan büyük olanıdır; ayrıntı satır açılınca görünür.
+  const load = Math.max(shipment.weightUtilizationPct, shipment.volumeUtilizationPct)
+  return (
+    <li className="border-b border-line">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className={`-mx-3 flex w-[calc(100%+1.5rem)] flex-col gap-2 rounded-lg px-3 py-3.5 text-left ${open ? 'bg-sign-soft' : 'hover:bg-sign-soft'}`}
+      >
+        <span className="flex w-full items-center gap-3">
+          <span aria-hidden className="h-7 w-1.5 rounded-full" style={{ background: color }} />
+          <Plate>{shipment.vehicle.plate}</Plate>
+          <span className="ml-auto pt-0.5 text-sm text-muted">
+            {shipment.stopCount} durak, {formatNumber(shipment.distanceKm, 0)} km
+          </span>
+        </span>
+        <span className="flex w-full items-center gap-3 pl-4.5 text-sm text-muted">
+          <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+            <span className="block h-full rounded-full" style={{ width: `${Math.min(load, 100)}%`, background: color }} />
+          </span>
+          <span className="pt-0.5">{formatPercent(load)} dolu</span>
+        </span>
+      </button>
+      {open && (
+        <div className="pt-3 pb-4 pl-4.5">
+          <p className="text-sm text-muted">
+            {shipment.vehicle.typeLabel}, {formatNumber(shipment.totalWeightKg, 0)} kg (
+            {formatPercent(shipment.weightUtilizationPct)}), {formatNumber(shipment.totalVolumeM3)} m³ (
+            {formatPercent(shipment.volumeUtilizationPct)})
+          </p>
+          <ol aria-label={`${shipment.vehicle.plate} durakları`} className="mt-2 text-sm">
+            {shipment.stops.map((stop) => (
+              <li key={stop.sequence} className="flex gap-3 py-1">
+                <span className="w-6 text-right font-bold" style={{ color }}>
+                  {stop.sequence}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{stop.customerName}</span>
+                <span className="text-muted">{stop.district}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </li>
   )
 }

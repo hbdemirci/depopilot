@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { canOpen, homePath } from '../auth/roles.ts'
 import { login, useSession } from '../auth/useSession.ts'
+import { Logo } from '../components/Layout.tsx'
 import { Button, ErrorMessage, inputClass } from '../components/ui.tsx'
 
 export function LoginPage() {
@@ -31,14 +32,12 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-slate-100 px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Depo<span className="text-blue-600">Pilot</span>
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">Bölge deposu operasyon platformu</p>
-        <div className="mt-6 flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-sign px-4 py-10">
+      <Logo large />
+      <form onSubmit={submit} className="mt-8 w-full max-w-sm rounded-2xl bg-white p-7 text-ink">
+        <h1 className="text-2xl font-extrabold tracking-tight">Giriş</h1>
+        <div className="mt-5 flex flex-col gap-4">
+          <label className="flex flex-col gap-1 text-sm font-medium text-muted">
             Kullanıcı adı
             <input
               className={inputClass}
@@ -49,7 +48,7 @@ export function LoginPage() {
               onChange={(e) => setUsername(e.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className="flex flex-col gap-1 text-sm font-medium text-muted">
             Şifre
             <input
               className={inputClass}
@@ -61,7 +60,7 @@ export function LoginPage() {
             />
           </label>
           {error !== null && <ErrorMessage error={error} />}
-          <Button type="submit" disabled={pending} className="py-2">
+          <Button type="submit" disabled={pending} className="mt-1 min-h-11 text-base">
             {pending ? 'Giriş yapılıyor…' : 'Giriş yap'}
           </Button>
         </div>

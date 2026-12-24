@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { api } from '../api/endpoints.ts'
 import type { Attachment, Role } from '../api/types.ts'
@@ -41,6 +41,7 @@ const messageId = () => `${Date.now()}-${nextId++}`
 
 export function ChatPage() {
   const user = useCurrentUser()
+  const queryClient = useQueryClient()
   const [history, setHistory] = useState<ChatHistory>(() => loadChatHistory(user.username))
   const [input, setInput] = useState('')
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(() => latestPlanId(history.messages))
@@ -67,6 +68,11 @@ export function ChatPage() {
       append({ id: messageId(), role: 'assistant', text: reply.reply, attachments: reply.attachments }, reply.conversationId)
       const plan = reply.attachments.find((a) => a.type === 'SHIPMENT_PLAN')
       if (plan) setSelectedPlanId(plan.id)
+      // Yeni talep: menüdeki sayı ve listeler hemen güncellensin.
+      if (reply.attachments.some((a) => a.type === 'PENDING_ACTION')) {
+        void queryClient.invalidateQueries({ queryKey: ['approvals'] })
+        void queryClient.invalidateQueries({ queryKey: ['plans'] })
+      }
     },
     onError: (error) => {
       append({ id: messageId(), role: 'assistant', text: errorMessage(error), attachments: [], error: true })
@@ -99,109 +105,130 @@ export function ChatPage() {
     send.reset()
   }
 
+  const empty = history.messages.length === 0
+  const mapOpen = showMap && selectedPlanId !== null
+
   return (
-    <div className={`grid min-h-0 flex-1 ${showMap ? 'lg:grid-cols-[minmax(22rem,2fr)_3fr]' : ''}`}>
-      <section aria-label="Sohbet" className="flex min-h-[70dvh] flex-col border-slate-200 bg-white lg:min-h-0 lg:border-r">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2">
-          <h1 className="text-sm font-semibold text-slate-700">Asistan</h1>
-          <Button variant="secondary" onClick={newConversation} disabled={send.isPending}>
-            Yeni sohbet
-          </Button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
-          {history.messages.length === 0 && (
-            <div className="py-8 text-center">
-              <p className="text-sm text-slate-500">Depo hakkında Türkçe sorun. Örnekler:</p>
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS[user.role].map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => submit(suggestion)}
-                    className="rounded-full border border-slate-300 px-3 py-1 text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
+    <div
+      className={`grid min-h-0 flex-1 ${mapOpen ? 'lg:grid-cols-[minmax(22rem,2fr)_minmax(0,3fr)]' : ''}`}
+    >
+      <section aria-label="Sohbet" className="flex min-h-0 min-w-0 flex-col">
+        <div className="flex-1 px-4 md:overflow-y-auto md:px-8" aria-live="polite">
+          <div className="mx-auto flex min-h-full max-w-2xl flex-col py-6">
+            {empty ? (
+              <div className="my-auto">
+                <h1 className="text-3xl font-extrabold tracking-tight">Merhaba, {user.fullName}</h1>
+                <p className="mt-1 text-muted">Ne yapmak istediğinizi yazın ya da birini seçin.</p>
+                <ul className="mt-6 border-t border-line">
+                  {SUGGESTIONS[user.role].map((suggestion) => (
+                    <li key={suggestion} className="border-b border-line">
+                      <button
+                        type="button"
+                        onClick={() => submit(suggestion)}
+                        className="-mx-3 min-h-13 w-[calc(100%+1.5rem)] rounded-lg px-3 pt-0.5 text-left font-semibold text-sign hover:bg-sign-soft"
+                      >
+                        {suggestion}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          )}
-          <ol className="flex flex-col gap-3">
-            {history.messages.map((message) => (
-              <li key={message.id} className={message.role === 'user' ? 'flex justify-end' : 'flex flex-col'}>
-                {message.role === 'user' ? (
-                  <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-slate-900 px-3.5 py-2 text-sm whitespace-pre-wrap text-white">
-                    {message.text}
-                  </p>
-                ) : (
-                  <div className="max-w-full">
-                    {message.error ? (
-                      <ErrorMessage error={new Error(message.text)} />
-                    ) : (
-                      <p className="rounded-2xl rounded-bl-sm bg-slate-100 px-3.5 py-2 text-sm whitespace-pre-wrap text-slate-900">
-                        <RichText text={message.text} />
-                      </p>
-                    )}
-                    {message.attachments.length > 0 && (
-                      <AttachmentCards
-                        attachments={message.attachments}
-                        role={user.role}
-                        selectedPlanId={showMap ? selectedPlanId : null}
-                        onShowPlan={setSelectedPlanId}
-                      />
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
-          {send.isPending && <Loading label="Asistan düşünüyor…" />}
-          <div ref={endRef} />
+            ) : (
+              <>
+                <div className="mb-4 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={newConversation}
+                    disabled={send.isPending}
+                    className="min-h-9 pt-0.5 text-sm font-semibold text-sign underline underline-offset-3 disabled:opacity-50"
+                  >
+                    Yeni sohbet
+                  </button>
+                </div>
+                <ol className="flex flex-col gap-5">
+                  {history.messages.map((message) => (
+                    <li key={message.id} className={message.role === 'user' ? 'flex justify-end' : ''}>
+                      {message.role === 'user' ? (
+                        <p className="max-w-[85%] rounded-2xl rounded-br-md bg-sign-soft px-4 pt-2.5 pb-2 whitespace-pre-wrap">
+                          {message.text}
+                        </p>
+                      ) : (
+                        <>
+                          {message.error ? (
+                            <ErrorMessage error={new Error(message.text)} />
+                          ) : (
+                            <p className="leading-relaxed whitespace-pre-wrap">
+                              <RichText text={message.text} />
+                            </p>
+                          )}
+                          {message.attachments.length > 0 && (
+                            <AttachmentCards
+                              attachments={message.attachments}
+                              role={user.role}
+                              selectedPlanId={showMap ? selectedPlanId : null}
+                              onShowPlan={setSelectedPlanId}
+                            />
+                          )}
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            {send.isPending && <Loading label="Asistan düşünüyor…" />}
+            <div ref={endRef} />
+          </div>
         </div>
-        <form onSubmit={onSubmit} className="flex items-end gap-2 border-t border-slate-200 p-3">
-          <label className="sr-only" htmlFor="chat-input">
-            Mesaj
-          </label>
-          <textarea
-            id="chat-input"
-            rows={2}
-            maxLength={MAX_MESSAGE}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Mesajınızı yazın… (Enter gönderir, Shift+Enter yeni satır)"
-            className="min-h-11 flex-1 resize-none rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
-          />
-          <Button type="submit" disabled={send.isPending || input.trim() === ''} className="h-11 px-4">
-            Gönder
-          </Button>
+        <form onSubmit={onSubmit} className="sticky bottom-0 bg-white px-4 pt-2 pb-4 md:static md:px-8 md:pb-6">
+          <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-xl border border-line p-1.5 focus-within:border-sign focus-within:ring-3 focus-within:ring-sign/15">
+            <label className="sr-only" htmlFor="chat-input">
+              Mesaj
+            </label>
+            <textarea
+              id="chat-input"
+              rows={1}
+              maxLength={MAX_MESSAGE}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder="Mesajınızı yazın"
+              className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2.5 pt-2.5 pb-1.5 placeholder:text-muted/80 focus:outline-none"
+            />
+            <Button type="submit" disabled={send.isPending || input.trim() === ''}>
+              Gönder
+            </Button>
+          </div>
         </form>
       </section>
-      {showMap && <MapPanel planId={selectedPlanId} />}
+      {mapOpen && <MapPanel key={selectedPlanId} planId={selectedPlanId} onClose={() => setSelectedPlanId(null)} />}
     </div>
   )
 }
 
-function MapPanel({ planId }: { planId: number | null }) {
-  const geoJson = useQuery({
-    queryKey: ['plan-geojson', planId],
-    queryFn: () => api.planGeoJson(planId!),
-    enabled: planId !== null,
-  })
+/** Sohbetteki planın haritası; plan önerilince açılır, kapatılabilir. */
+function MapPanel({ planId, onClose }: { planId: number; onClose: () => void }) {
+  const [selected, setSelected] = useState<number | null>(null)
+  const geoJson = useQuery({ queryKey: ['plan-geojson', planId], queryFn: () => api.planGeoJson(planId) })
   return (
-    <section aria-label="Harita" className="flex min-h-[60dvh] flex-col bg-slate-50 p-3 lg:min-h-0">
-      <h2 className="mb-2 text-sm font-semibold text-slate-700">
-        {planId === null ? 'Harita' : `Plan #${planId} rotaları`}
-      </h2>
+    <section
+      aria-label="Harita"
+      className="flex h-[65dvh] min-h-0 flex-col border-t border-line p-4 lg:h-auto lg:border-t-0 lg:border-l"
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="pt-0.5 font-bold">Plan #{planId} rotaları</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-9 pt-0.5 text-sm font-semibold text-sign underline underline-offset-3"
+        >
+          Haritayı kapat
+        </button>
+      </div>
       <div className="min-h-0 flex-1">
-        {planId === null && (
-          <div className="flex h-full min-h-72 items-center justify-center rounded-lg border border-dashed border-slate-300 text-center text-sm text-slate-500">
-            Bir sevkiyat planı önerildiğinde araç rotaları burada görünür.
-          </div>
-        )}
-        {planId !== null && geoJson.isPending && <Loading label="Harita yükleniyor…" />}
+        {geoJson.isPending && <Loading label="Harita yükleniyor…" />}
         {geoJson.isError && <ErrorMessage error={geoJson.error} />}
-        {geoJson.data && <LazyPlanMap geoJson={geoJson.data} className="h-full" />}
+        {geoJson.data && <LazyPlanMap geoJson={geoJson.data} selected={selected} onSelect={setSelected} legend />}
       </div>
     </section>
   )

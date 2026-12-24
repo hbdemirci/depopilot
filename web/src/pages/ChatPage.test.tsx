@@ -40,17 +40,26 @@ describe('sohbet ekranı', () => {
     })
 
     const metrics = await screen.findByLabelText('Plan metrikleri')
-    expect(metrics).toHaveTextContent('−1 araç')
-    expect(metrics).toHaveTextContent('−%18,2 km')
-    expect(metrics).toHaveTextContent('Basit plana göre 1 araç daha az')
+    expect(metrics).toHaveTextContent('4 araç')
+    expect(metrics).toHaveTextContent('512 km')
+    expect(metrics).toHaveTextContent('Basit plana göre 1 araç daha az ve %18,2 daha az km.')
     expect(await screen.findByText('Harita: plan 12')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Sipariş SP-10423' })).toHaveAttribute('href', '/orders?orderNo=SP-10423')
+    expect(screen.getByRole('link', { name: 'SP-10423' })).toHaveAttribute('href', '/orders?orderNo=SP-10423')
 
     const card = await screen.findByRole('article', { name: 'Onay talebi #7' })
     await userEvent.click(within(card).getByRole('button', { name: 'Onayla' }))
     expect(await within(card).findByText(/Plan #12 onaylandı/)).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Onayla' })).toBeNull()
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/approvals/7/approve')).toBe(true)
+
+    // Plan ve onayı tek karttadır; aynı talep ikinci kez gösterilmez.
+    expect(screen.getAllByRole('article', { name: 'Onay talebi #7' })).toHaveLength(1)
+
+    // Harita kapatılıp plan kartından yeniden açılabilir.
+    await userEvent.click(screen.getByRole('button', { name: 'Haritayı kapat' }))
+    expect(screen.queryByRole('region', { name: 'Harita' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Haritada göster' }))
+    expect(await screen.findByText('Harita: plan 12')).toBeInTheDocument()
 
     // İkinci mesaj aynı konuşmada gider.
     await userEvent.type(screen.getByLabelText('Mesaj'), 'Teşekkürler{Enter}')
