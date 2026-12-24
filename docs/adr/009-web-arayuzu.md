@@ -87,7 +87,7 @@ Rol bazlı davranışlar:
   - Numaralı durak noktaları.
   - `vehicleIndex`: arayüz rota rengini bununla seçer.
 
-  Çizgiler kuş uçuşudur. Mesafeler planlamadaki Haversine × yol katsayısıdır (ADR-005); gerçek yol geometrisi yoktur.
+  Çizgiler karayolunu izler; planlamayla aynı yol ağından gelir (ADR-013).
 - **`GET /api/picking/my-tasks` ve `POST /api/picking/tasks/{id}/complete` (yalnızca PICKER):**
   - MCP'deki `get_my_pick_tasks` / `complete_pick_task` ile aynı servisi kullanır.
   - Toplayıcı yalnızca kendi görevlerini görür; başkasının görevi 404 döner.
@@ -123,11 +123,25 @@ girmez. Gerçek modelin injection ve yetki davranışı Faz 9 değerlendirmesind
   `/orders?orderNo=...` bağlantısıyla açılabilir.
 - Sunucudaki `LocalDate` ve `LocalDateTime` değerleri saat dilimine çevrilmeden, metinden biçimlendirilir.
 
+### Sadeleştirme ve görünüm (24 Aralık)
+
+İlk arayüz çok kalabalıktı: her sayfada açıklama metni, kart içinde kart ve ikinci derecede bilgi vardı. Yeni kural:
+**karar için gereken görünür, gerisi bir tık arkada.**
+
+- **Sohbet:** boşken selamlama ve üç örnek komut. Harita yalnızca bir plan gösterilirken açılır ve kapatılabilir. Plan
+  ile onay talebi tek karttır.
+- **Plan ayrıntısı:** üç sayı (araç, sipariş, km) ve tek cümlelik karşılaştırma. Araca tıklanınca durakları açılır,
+  haritada rotası öne çıkar ve numaralanır.
+- **Tablolar:** en çok beş sütun. Az kullanılan filtreler "Daha fazla filtre", denetim ayrıntıları satırın altındadır.
+- **Menü:** solda; müdür için bekleyen onay sayısı görünür. Denetim kaydı altta, ikinci sıradadır.
+- **Görünüm:** karayolu yön tabelası. Yeşil zemin, Overpass yazı tipi (uygulamayla birlikte gelir), araçlar plaka
+  olarak, toplayıcının raf kodu tabela gibi. Harita zemini soluktur ki rotalar öne çıksın.
+
 ## Sonuçlar
 
 - Demo senaryosunun 1–7. adımları tarayıcıda oynandı:
   1. Özet.
-  2. İzmir + Manisa planı, renkli rotalar ve karşılaştırma kartı.
+  2. İzmir + Manisa planı, renkli rotalar ve karşılaştırma.
   3. Müdür onayı ve toplama listeleri.
   4. Telefon görünümünde "Toplandı": stok 18 → 16.
   5. Müşteri yalnızca kendi siparişini görür; başkasınınki "bulunamadı".

@@ -230,9 +230,9 @@ Roller: M = MANAGER, D = DISPATCHER, P = PICKER, C = CUSTOMER
 `server/.../optimization` paketi **saf Java**dır: Spring ve JPA bağımlılığı yoktur. Girdi ve çıktılar `record`'dur. Aynı girdi ve seed ile **deterministik** sonuç üretir. Service katmanı entity'leri bu record'lara dönüştürür.
 
 ### 7.1 Mesafe
-- `DistanceCalculator`: Haversine mesafesi × **1.3** yol katsayısı (km). Mesafe matrisi metre cinsinden `long` olarak üretilir.
+- `RoadNetwork`: gömülü OpenStreetMap yol ağında karayolu mesafesi (ADR-013). Mesafe matrisi metre cinsinden `long` olarak üretilir.
+- `DistanceCalculator`: Haversine mesafesi × **1.3** yol katsayısı; yalnızca yol ağının kapsamadığı noktalarda kullanılır.
 - Depo konumu: İzmir Kemalpaşa civarı (yaklaşık 38.43, 27.42). Konfigürasyondan okunur.
-- (İleri çalışma: gerçek yol mesafesi için OSRM.)
 
 ### 7.2 Sevkiyat planlama — iki yöntem
 
@@ -448,7 +448,7 @@ Kurallar:
 ## 15. İleri çalışmalar (kapsam dışı, zaman kalırsa)
 
 - Zaman pencereli rotalama (VRPTW): müşteri teslim saat aralıkları
-- OSRM ile gerçek yol mesafeleri ve harita üzerinde gerçek yol çizgileri
+- ~~Gerçek yol mesafeleri ve harita üzerinde gerçek yol çizgileri~~ → yapıldı (ADR-013, gömülü yol ağı)
 - MCP standart OAuth 2.1 yetkilendirme akışı (Spring Authorization Server) ile harici MCP istemcilerinin yetkili bağlanması
 - Kullanıcının rolüne göre tool listesinin filtrelenmesi
 - Araç hareketlerinin haritada canlı simülasyonu

@@ -115,8 +115,8 @@ Spec Bölüm 14. Her adımda ne gösterildiği ve neye dikkat çekileceği:
 
 1. **Müdür** (`mudur`) girer → sohbet: "Günün özetini ver". Model `get_daily_summary` tool'unu çağırır; sayılar
    tool sonucundan gelir.
-2. "Yarın teslim edilecek İzmir ve Manisa siparişlerini planla" → `propose_shipment_plan`. Sağda haritada renkli
-   rotalar; kartta OR-Tools'un basit yönteme göre kazancı. Plan **onay bekliyor**: hiçbir şey değişmedi.
+2. "Yarın teslim edilecek İzmir ve Manisa siparişlerini planla" → `propose_shipment_plan`. Sağda haritada yolları
+   izleyen renkli rotalar; kartta OR-Tools'un basit yönteme göre kazancı. Plan **onay bekliyor**: hiçbir şey değişmedi.
 3. Karttaki **Onayla** → plan onaylanır, toplama listeleri oluşur (Onaylar ve Planlar sayfaları).
 4. **Toplayıcı** (`toplayici1`, telefon boyutunda) girer → sıradaki raf ve ürün optimize sırayla gelir → "Toplandı".
    Stok sayfasında stok düşer.
@@ -276,11 +276,15 @@ Sevkiyat planı OR-Tools (araç rotalama, ağırlık + hacim kapasitesi, rota ba
 basit bir yöntemle (First Fit + en yakın komşu) karşılaştırılır. Toplama rotası için S-şekli ve en yakın komşu +
 2-opt vardır. Tasarım kararları: [ADR-005](docs/adr/005-optimizasyon-motoru.md).
 
+Mesafeler kuş uçuşu değil, karayoludur: uygulamaya gömülü OpenStreetMap yol ağında (İzmir, Manisa, Aydın) en hızlı
+güzergâh bulunur, haritadaki rotalar da aynı yolları izler. Çalışırken internet gerekmez (harita zemini hariç).
+Doğruluk ve sınırlar: [ADR-013](docs/adr/013-yol-agi.md).
+
 ```bash
 ./mvnw -pl server test -Pbenchmark   # eval/results/optimization.csv ve picking.csv üretir (~30 sn)
 ```
 
-5 seed ortalamasında OR-Tools, aynı araç sayısıyla basit yönteme göre 50 / 100 / 200 siparişte %36 / %48 / %58 daha
+5 seed ortalamasında OR-Tools, aynı araç sayısıyla basit yönteme göre 50 / 100 / 200 siparişte %39 / %49 / %57 daha
 az km buluyor. 40 noktalı toplamada en yakın komşu + 2-opt, giriş sırasına göre yolu %73 kısaltıyor.
 
 Planlar REST ile okunur: `GET /api/plans`, `GET /api/plans/{id}` (duraklar ve koordinatlarla).
@@ -344,9 +348,9 @@ Saat ileri sarılınca teslimat simülasyonu da hemen ilerler (yükleme → yola
 
 | Sayfa | Roller | İçerik |
 |---|---|---|
-| `/chat` | hepsi | Solda sohbet; sağda (müdür, sevkiyat) plan haritası. Plan ekinde metrik kartı, onay ekinde müdüre Onayla/Reddet |
-| `/approvals` | müdür | Bekleyen ve geçmiş onay talepleri |
-| `/plans`, `/plans/{id}` | müdür, sevkiyat | Plan listesi; detayda harita, seferler, plana alınamayanlar |
+| `/chat` | hepsi | Sohbet. Plan önerilince (müdür, sevkiyat) yanında rota haritası açılır; plan kartında müdüre Onayla/Reddet |
+| `/approvals` | müdür | Onay talepleri: bekleyen, onaylanan, reddedilen, süresi dolan |
+| `/plans`, `/plans/{id}` | müdür, sevkiyat | Plan listesi; ayrıntıda harita, araçlar (tıklayınca durakları), plana alınamayanlar |
 | `/picker` | toplayıcı | Telefon ekranı: sıradaki raf, ürün, adet ve "Toplandı" |
 | `/orders`, `/stock` | müdür, sevkiyat (stok: toplayıcı da) | Filtreli tablolar |
 | `/audit` | müdür | Denetim kaydı |
@@ -395,3 +399,8 @@ npm run dev                       # http://localhost:5173
 | `assistant` | 8081 | Sohbet servisi (`POST /api/chat`): LLM + MCP client |
 | `e2e` | – | Uçtan uca testler: gerçek sunucu + asistanın sohbet çekirdeği (betikli model) |
 | `web` | 5173 | React arayüzü: sohbet + harita, onaylar, toplayıcı ekranı |
+
+## Veri kaynakları
+
+Yol ağı (`server/src/main/resources/roads`) ve harita zemini © [OpenStreetMap](https://www.openstreetmap.org/copyright)
+katkıcıları, ODbL 1.0. Yazı tipi [Overpass](https://github.com/RedHatOfficial/Overpass), SIL OFL 1.1.

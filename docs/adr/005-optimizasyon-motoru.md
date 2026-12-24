@@ -24,9 +24,9 @@ plan yalnızca **PROPOSED** olarak kaydedilir; onay akışı (PendingAction) Faz
 
 ### Mesafe ve birimler
 
-3. **Haversine × 1,3 yol katsayısı**, matris metre cinsinden `long`. Gerçek yol ağı yok; katsayı İzmir çevresinde
-   kuş uçuşu ile karayolu arasındaki tipik oranı yaklaşık temsil eder ve `depopilot.optimization.road-factor` ile
-   ayarlanır. Depo konumu da yapılandırmadan gelir (38,43 / 27,42).
+3. **Karayolu mesafesi**, matris metre cinsinden `long`. **24 Aralık'ta değişti (ADR-013):** mesafeler gömülü
+   OpenStreetMap yol ağından hesaplanır. Önceki yöntem (Haversine × 1,3 yol katsayısı) yalnızca ağın kapsamadığı
+   noktalarda kullanılır. Depo konumu yapılandırmadan gelir (38,43 / 27,42).
 4. **Birim dönüşümü.** Talep gram ve litreye **yukarı**, kapasite **aşağı** yuvarlanır (1e-6 tolerans). Böylece
    tamsayı modelde sığan bir yük gerçekte de sığar.
 5. **Aynı müşterinin siparişleri tek durak.** Durak = müşteri; durakta birden fazla sipariş olabilir.
@@ -91,14 +91,16 @@ plan yalnızca **PROPOSED** olarak kaydedilir; onay akışı (PendingAction) Faz
 
 ## Sonuçlar (5 seed ortalaması)
 
+Km değerleri karayolu mesafesidir (ADR-013, 24 Aralık koşusu).
+
 | Sipariş | Yöntem | Araç | Toplam km | Ağırlık dol. | Hacim dol. | Süre | km farkı (min / ort / maks) |
 |---|---|---|---|---|---|---|---|
-| 50 | Basit | 2,0 | 1781 | %30,5 | %35,8 | ~0 ms | |
-| 50 | OR-Tools | 2,0 | 1142 | %30,5 | %35,8 | 1,2 sn | −%32,9 / −%35,8 / −%40,1 |
-| 100 | Basit | 3,0 | 2688 | %42,3 | %51,5 | ~0 ms | |
-| 100 | OR-Tools | 3,0 | 1389 | %42,3 | %51,5 | 1,4 sn | −%43,1 / −%48,4 / −%52,7 |
-| 200 | Basit | 4,0 | 4000 | %56,9 | %71,8 | ~0 ms | |
-| 200 | OR-Tools | 4,0 | 1654 | %52,9 | %68,0 | 2,7 sn | −%52,8 / −%58,4 / −%62,4 |
+| 50 | Basit | 2,0 | 2193 | %30,5 | %35,8 | ~0 ms | |
+| 50 | OR-Tools | 2,0 | 1340 | %30,4 | %35,8 | 0,9 sn | −%33,4 / −%38,6 / −%43,8 |
+| 100 | Basit | 3,0 | 3322 | %42,3 | %51,5 | ~0 ms | |
+| 100 | OR-Tools | 3,0 | 1703 | %42,3 | %51,5 | 1,1 sn | −%47,2 / −%48,7 / −%52,6 |
+| 200 | Basit | 4,0 | 4733 | %56,9 | %71,8 | ~0 ms | |
+| 200 | OR-Tools | 4,0 | 2038 | %51,6 | %67,1 | 2,4 sn | −%54,0 / −%56,8 / −%60,4 |
 
 | Nokta | Giriş sırası | S-şekli | En yakın komşu + 2-opt |
 |---|---|---|---|
@@ -111,7 +113,7 @@ Kazanç km'de; sipariş sayısı arttıkça büyüyor. Süreler bu makinede öl�
 
 ## Sonuçlar ve sınırlar
 
-- Mesafe yol ağı değil, katsayılı kuş uçuşu; zaman penceresi ve vardiya süresi yok (durak sınırı vekil).
+- Zaman penceresi ve vardiya süresi yok (durak sınırı vekil). Yol ağının sınırları: ADR-013.
 - Plan önerisi sipariş veya araç durumunu değiştirmez; aynı gün için birden çok PROPOSED plan olabilir. Onay,
   reddetme, süresi dolma ve sipariş durumlarının `PLANNED`'a geçmesi Faz 6'da (ADR-007); aynı siparişleri içeren
   önerilerden ilk onaylanan kazanır, diğerleri bayat sayılıp 409 alır.
