@@ -352,12 +352,14 @@ olmaz", ayrıca bir uçtan uca testle sınanır: `e2e/.../EvalEndToEndTest`.
 
 - **Basit yöntem:** First Fit yükleme + en yakın komşu rotası.
 - **OR-Tools:** araç rotalama; ağırlık ve hacim kapasitesi; rota başına en çok 30 durak.
+- **Mesafe:** iki yöntemde de gömülü yol ağındaki karayolu mesafesi (ADR-013). 24 Aralık'tan önceki sonuçlar kuş
+  uçuşu × 1,3 ile ölçülmüştü (−%35.8 / −%48.4 / −%58.4); km değerleri bu tabloyla karşılaştırılamaz.
 
 | Sipariş | Durak (ort.) | Araç (basit / OR-Tools) | Km (basit) | Km (OR-Tools) | Km farkı (ort., aralık) | Çözüm süresi | Plana alınamayan |
 |---|---|---|---|---|---|---|---|
-| 50 | 43.6 | 2.0 / 2.0 | 1781.1 | 1141.5 | **−%35.8** (−32.9 … −40.1) | 1.2 sn | 0 |
-| 100 | 73.8 | 3.0 / 3.0 | 2688.4 | 1389.3 | **−%48.4** (−43.1 … −52.7) | 1.4 sn | 0 |
-| 200 | 113.6 | 4.0 / 4.0 | 4000.3 | 1653.8 | **−%58.4** (−52.8 … −62.4) | 2.7 sn | 0 |
+| 50 | 43.6 | 2.0 / 2.0 | 2193.3 | 1340.0 | **−%38.6** (−33.4 … −43.8) | 0.9 sn | 0 |
+| 100 | 73.8 | 3.0 / 3.0 | 3321.8 | 1703.4 | **−%48.7** (−47.2 … −52.6) | 1.1 sn | 0 |
+| 200 | 113.6 | 4.0 / 4.0 | 4732.9 | 2038.4 | **−%56.8** (−54.0 … −60.4) | 2.4 sn | 0 |
 
 **Yorum:**
 
@@ -366,7 +368,7 @@ olmaz", ayrıca bir uçtan uca testle sınanır: `e2e/.../EvalEndToEndTest`.
   ilk sığan araca koyuyor (First Fit). Bu yüzden her araç her bölgeye uğruyor. OR-Tools ise durakları araçlara konuma
   göre ayırıyor.
 - Çözüm 3 saniyenin altında kalıyor. Arama çözüm sayısıyla durduğu için sonuç deterministik (ADR-005).
-- 200 siparişte ortalama ağırlık doluluğu basit yöntemde %56.9, OR-Tools'ta %52.9. Araç sayısı aynı, ama OR-Tools
+- 200 siparişte ortalama ağırlık doluluğu basit yöntemde %56.9, OR-Tools'ta %51.6. Araç sayısı aynı, ama OR-Tools
   bazı seed'lerde daha büyük kapasiteli araçları seçiyor.
 
 ## 4. Toplama rotası
