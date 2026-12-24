@@ -3,10 +3,10 @@ package com.depopilot.server.optimization.geo;
 import java.util.List;
 
 /**
- * Karayolu mesafesi yaklaşımı: büyük çember (Haversine) mesafesi × yol katsayısı.
- * Gerçek yol ağı yerine sabit bir katsayı kullanılır (ileri çalışma: OSRM).
+ * Karayolu mesafesi yaklaşımı: büyük çember (Haversine) mesafesi × yol katsayısı. Yol ağının kapsamadığı yerlerde
+ * ({@link RoadNetwork}) ve yol verisi yapılandırılmadığında kullanılır.
  */
-public final class DistanceCalculator {
+public final class DistanceCalculator implements RoadDistances {
 
     /** Spec 7.1: düz çizgi mesafesini karayoluna çeviren katsayı. */
     public static final double DEFAULT_ROAD_FACTOR = 1.3;
@@ -31,11 +31,13 @@ public final class DistanceCalculator {
     }
 
     /** Yol mesafesi, metre (yuvarlanmış). */
+    @Override
     public long roadMeters(GeoPoint a, GeoPoint b) {
         return Math.round(haversineMeters(a, b) * roadFactor);
     }
 
-    /** Simetrik mesafe matrisi, metre. {@code matrix[i][j]} = {@code points[i]} → {@code points[j]}. */
+    /** Bu yaklaşımda matris simetriktir. */
+    @Override
     public long[][] matrix(List<GeoPoint> points) {
         int n = points.size();
         long[][] matrix = new long[n][n];
@@ -47,6 +49,12 @@ public final class DistanceCalculator {
             }
         }
         return matrix;
+    }
+
+    /** Düz çizgi. */
+    @Override
+    public List<GeoPoint> path(GeoPoint from, GeoPoint to) {
+        return List.of(from, to);
     }
 
     public double roadFactor() {

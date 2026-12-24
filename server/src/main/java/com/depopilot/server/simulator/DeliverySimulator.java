@@ -4,8 +4,8 @@ import com.depopilot.server.customer.Customer;
 import com.depopilot.server.fleet.Vehicle;
 import com.depopilot.server.fleet.VehicleRepository;
 import com.depopilot.server.fleet.VehicleStatus;
-import com.depopilot.server.optimization.geo.DistanceCalculator;
 import com.depopilot.server.optimization.geo.GeoPoint;
+import com.depopilot.server.optimization.geo.RoadDistances;
 import com.depopilot.server.order.CustomerOrder;
 import com.depopilot.server.order.CustomerOrderRepository;
 import com.depopilot.server.order.OrderStatus;
@@ -54,19 +54,19 @@ public class DeliverySimulator {
     private final CustomerOrderRepository orders;
     private final VehicleRepository vehicles;
     private final SimulatorProperties properties;
-    private final DistanceCalculator distances;
+    private final RoadDistances roads;
     private final GeoPoint depot;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public DeliverySimulator(ShipmentRepository shipments, CustomerOrderRepository orders, VehicleRepository vehicles,
-            SimulatorProperties properties, OptimizationProperties optimization, Clock clock,
+            SimulatorProperties properties, OptimizationProperties optimization, RoadDistances roads, Clock clock,
             PlatformTransactionManager transactionManager) {
         this.shipments = shipments;
         this.orders = orders;
         this.vehicles = vehicles;
         this.properties = properties;
-        this.distances = new DistanceCalculator(optimization.roadFactor());
+        this.roads = roads;
         this.depot = optimization.depotLocation();
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
@@ -185,7 +185,7 @@ public class DeliverySimulator {
     }
 
     private Duration travel(GeoPoint from, GeoPoint to) {
-        double hours = distances.roadMeters(from, to) / 1000.0 / properties.averageSpeedKmh();
+        double hours = roads.roadMeters(from, to) / 1000.0 / properties.averageSpeedKmh();
         return Duration.ofSeconds(Math.round(hours * 3600));
     }
 

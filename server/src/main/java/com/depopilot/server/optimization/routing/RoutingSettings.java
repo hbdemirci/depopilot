@@ -7,7 +7,7 @@ import java.util.Objects;
 /**
  * Planlama ayarları.
  *
- * @param roadFactor            Haversine mesafesinin çarpılacağı yol katsayısı
+ * @param roadFactor            yol ağının kapsamadığı yerde kuş uçuşu mesafenin çarpılacağı katsayı
  * @param maxStopsPerRoute      bir aracın bir günde uğrayabileceği en fazla durak (0 = sınırsız). Her iki yöntem uyar.
  * @param fixedCostPerVehicleKm kullanılan en küçük araç için amaç fonksiyonuna eklenen sabit maliyet (km cinsinden);
  *                              en büyük araç bunun iki katını öder

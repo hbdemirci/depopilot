@@ -17,6 +17,7 @@ import com.depopilot.server.fleet.Vehicle;
 import com.depopilot.server.fleet.VehicleRepository;
 import com.depopilot.server.fleet.VehicleStatus;
 import com.depopilot.server.optimization.geo.GeoPoint;
+import com.depopilot.server.optimization.geo.RoadDistances;
 import com.depopilot.server.optimization.routing.DeliveryOrder;
 import com.depopilot.server.optimization.routing.PlanComparison;
 import com.depopilot.server.optimization.routing.RouteStop;
@@ -87,6 +88,7 @@ public class PlanningService {
     private final StockReservations reservations;
     private final ApprovalRequests approvals;
     private final ShipmentPlanner planner;
+    private final RoadDistances roads;
     private final OptimizationProperties properties;
     private final Clock clock;
     private final TransactionTemplate readTx;
@@ -95,7 +97,7 @@ public class PlanningService {
     public PlanningService(ShipmentPlanRepository plans, CustomerOrderRepository orders,
             CustomerRepository customers, VehicleRepository vehicles, StockRepository stocks,
             StockReservations reservations, ApprovalRequests approvals, ShipmentPlanner planner,
-            OptimizationProperties properties, Clock clock, PlatformTransactionManager transactionManager) {
+            RoadDistances roads, OptimizationProperties properties, Clock clock, PlatformTransactionManager transactionManager) {
         this.plans = plans;
         this.orders = orders;
         this.customers = customers;
@@ -104,6 +106,7 @@ public class PlanningService {
         this.reservations = reservations;
         this.approvals = approvals;
         this.planner = planner;
+        this.roads = roads;
         this.properties = properties;
         this.clock = clock;
         this.readTx = new TransactionTemplate(transactionManager);
@@ -373,9 +376,9 @@ public class PlanningService {
                 .orElseThrow(() -> new NotFoundException("Plan bulunamadı: " + id)));
     }
 
-    /** Plan haritası (GeoJSON): depo, sefer başına rota ve numaralı duraklar. */
+    /** Plan haritası (GeoJSON): depo, sefer başına yollar üzerinden rota ve numaralı duraklar. */
     public PlanGeoJson.FeatureCollection geoJson(long id) {
-        return PlanGeoJson.of(get(id), properties.depotLocation());
+        return PlanGeoJson.of(get(id), properties.depotLocation(), roads);
     }
 
     public PageResponse<PlanSummary> list(int page, int size) {

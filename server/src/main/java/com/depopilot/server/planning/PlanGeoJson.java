@@ -1,6 +1,7 @@
 package com.depopilot.server.planning;
 
 import com.depopilot.server.optimization.geo.GeoPoint;
+import com.depopilot.server.optimization.geo.RoadDistances;
 import com.depopilot.server.planning.PlanViews.OrderRef;
 import com.depopilot.server.planning.PlanViews.PlanDetail;
 import com.depopilot.server.planning.PlanViews.ShipmentView;
@@ -9,11 +10,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Plan haritası için GeoJSON (RFC 7946, koordinatlar {@code [boylam, enlem]}): depo noktası, her sefer için depodan
- * çıkıp duraklar sırasıyla dolaşan ve depoya dönen bir çizgi, numaralı duraklar. Çizgiler kuş uçuşudur; mesafeler
- * planlamadaki gibi Haversine × yol katsayısıyla hesaplanmıştır (ADR-005), gerçek yol geometrisi yoktur.
+ * çıkıp durakları sırasıyla dolaşan ve depoya dönen bir çizgi, numaralı duraklar. Çizgiler, plandaki mesafelerin
+ * hesaplandığı yolları izler ({@link RoadDistances}, ADR-013).
  *
  * <p>{@code properties.kind}: {@code DEPOT}, {@code ROUTE}, {@code STOP}. {@code vehicleIndex} seferin plandaki sırası
  * (0'dan); arayüz renkleri bununla seçer.
@@ -32,17 +34,13 @@ public final class PlanGeoJson {
     public record Geometry(String type, Object coordinates) {
     }
 
-    static FeatureCollection of(PlanDetail plan, GeoPoint depot) {
+    static FeatureCollection of(PlanDetail plan, GeoPoint depot, RoadDistances roads) {
         List<Feature> features = new ArrayList<>();
         features.add(point(depot.lon(), depot.lat(), properties("kind", "DEPOT", "name", "Depo")));
         List<ShipmentView> shipments = plan.shipments();
         for (int index = 0; index < shipments.size(); index++) {
             ShipmentView shipment = shipments.get(index);
-            List<double[]> line = new ArrayList<>();
-            line.add(new double[] {depot.lon(), depot.lat()});
-            shipment.stops().forEach(stop -> line.add(new double[] {stop.lon(), stop.lat()}));
-            line.add(new double[] {depot.lon(), depot.lat()});
-            features.add(new Feature("Feature", new Geometry("LineString", line), properties(
+            features.add(new Feature("Feature", new Geometry("LineString", line(shipment, depot, roads)), properties(
                     "kind", "ROUTE",
                     "shipmentId", shipment.id(),
                     "vehicleIndex", index,
@@ -67,6 +65,26 @@ public final class PlanGeoJson {
             }
         }
         return new FeatureCollection("FeatureCollection", plan.id(), features);
+    }
+
+    /** Depo → duraklar → depo; ardışık iki uğrak arası yollar üzerinden çizilir. */
+    private static List<double[]> line(ShipmentView shipment, GeoPoint depot, RoadDistances roads) {
+        List<GeoPoint> visits = new ArrayList<>();
+        visits.add(depot);
+        shipment.stops().forEach(stop -> visits.add(new GeoPoint(stop.lat(), stop.lon())));
+        visits.add(depot);
+        // Bacaklar birbirinden bağımsız hesaplanır; sıra korunur.
+        List<List<GeoPoint>> legs = IntStream.range(1, visits.size()).parallel()
+                .mapToObj(i -> roads.path(visits.get(i - 1), visits.get(i))).toList();
+        List<double[]> line = new ArrayList<>();
+        line.add(position(depot));
+        legs.forEach(leg -> leg.stream().skip(1).map(PlanGeoJson::position).forEach(line::add));
+        return line;
+    }
+
+    /** GeoJSON konumu, 6 ondalık (~10 cm). */
+    private static double[] position(GeoPoint point) {
+        return new double[] {Math.round(point.lon() * 1e6) / 1e6, Math.round(point.lat() * 1e6) / 1e6};
     }
 
     private static Feature point(double lon, double lat, Map<String, Object> properties) {

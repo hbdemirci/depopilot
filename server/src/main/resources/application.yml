@@ -92,7 +92,8 @@ depopilot:
     depot: # İzmir Kemalpaşa civarı (spec 7.1)
       lat: 38.43
       lon: 27.42
-    road-factor: 1.3 # Haversine × yol katsayısı
+    road-network: classpath:roads/ege.txt.gz # İzmir, Manisa, Aydın yolları (ADR-013); boşsa kuş uçuşu × katsayı
+    road-factor: 1.3 # yol ağının kapsamadığı yerde kuş uçuşu mesafenin katsayısı
     max-stops-per-route: 30 # araç başına günlük en fazla durak (0 = sınırsız)
     fixed-cost-per-vehicle-km: 50 # en küçük araç; en büyük araç iki katı
     time-limit: PT5S # OR-Tools süre üst sınırı

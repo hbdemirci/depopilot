@@ -185,7 +185,7 @@ class ShipmentPlannerTest {
     void fixedCostGrowsWithVehicleSize() {
         var problem = new RoutingProblem(DEPOT, List.of(),
                 List.of(vehicle(1, 1200, 10), vehicle(4, 3500, 20), vehicle(7, 8000, 40)));
-        long[] costs = OrToolsPlanner.fixedCostsMeters(new RoutingInstance(problem, SETTINGS));
+        long[] costs = OrToolsPlanner.fixedCostsMeters(new RoutingInstance(problem, SETTINGS, distances));
         assertThat(costs).containsExactly(50_000L, 66_667L, 100_000L);
     }
 

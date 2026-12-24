@@ -2,6 +2,7 @@ package com.depopilot.server.optimization.benchmark;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.depopilot.server.optimization.geo.RoadNetwork;
 import com.depopilot.server.optimization.picking.PickPoint;
 import com.depopilot.server.optimization.picking.PickRoute;
 import com.depopilot.server.optimization.picking.PickRouteMethod;
@@ -16,6 +17,7 @@ import com.depopilot.server.optimization.routing.RoutingSettings;
 import com.depopilot.server.optimization.routing.ShipmentPlanner;
 import com.depopilot.server.warehouse.WarehouseLayout;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +47,7 @@ class OptimizationBenchmarkTest {
     @Test
     void shipmentPlanning() throws IOException {
         RoutingSettings settings = RoutingSettings.DEFAULTS;
-        ShipmentPlanner planner = new ShipmentPlanner(settings);
+        ShipmentPlanner planner = new ShipmentPlanner(settings, roads(settings));
         List<String> rows = new ArrayList<>();
         rows.add("seed,orders,stops,vehicles_available,method,vehicles_used,total_km,avg_weight_util_pct,"
                 + "avg_volume_util_pct,dropped_orders,solve_ms,km_vs_baseline_pct,vehicles_vs_baseline");
@@ -83,6 +85,13 @@ class OptimizationBenchmarkTest {
             }
         }
         write("picking.csv", rows);
+    }
+
+    /** Sunucuyla aynı gömülü yol ağı. */
+    private static RoadNetwork roads(RoutingSettings settings) throws IOException {
+        try (InputStream file = OptimizationBenchmarkTest.class.getResourceAsStream("/roads/ege.txt.gz")) {
+            return RoadNetwork.read(file, settings.roadFactor());
+        }
     }
 
     private static String row(long seed, int orders, long stops, RoutingProblem problem, RoutingPlan plan,

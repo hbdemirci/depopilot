@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.depopilot.server.approval.Requester;
 import com.depopilot.server.audit.AuditChannel;
+import com.depopilot.server.optimization.geo.DistanceCalculator;
+import com.depopilot.server.optimization.geo.GeoPoint;
 import com.depopilot.server.planning.PlanViews.PlanDetail;
 import com.depopilot.server.planning.PlanViews.ShipmentView;
 import com.depopilot.server.security.Role;
@@ -22,7 +24,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@code GET /api/plans/{id}/geojson}: depo, her sefer için depodan çıkıp dönen çizgi ve numaralı duraklar. */
+/** {@code GET /api/plans/{id}/geojson}: depo, her sefer için depodan çıkıp yollar üzerinden dönen çizgi ve numaralı duraklar. */
 @WithJwtUser(Role.DISPATCHER)
 class PlanGeoJsonApiTest extends SeededIntegrationTest {
 
@@ -73,9 +75,12 @@ class PlanGeoJsonApiTest extends SeededIntegrationTest {
                 .containsEntry("plate", first.vehicle().plate()).containsEntry("stopCount", first.stopCount());
         List<List<Double>> line = (List<List<Double>>) geometry(route).get("coordinates");
         // Koordinatlar [boylam, enlem]; çizgi depodan çıkar, durakları sırayla dolaşır, depoya döner.
-        assertThat(line).hasSize(first.stopCount() + 2).first().isEqualTo(depot);
+        assertThat(line).first().isEqualTo(depot);
         assertThat(line).last().isEqualTo(depot);
-        assertThat(line.get(1)).containsExactly(first.stops().get(0).lon(), first.stops().get(0).lat());
+        assertThat(line).containsSubsequence(first.stops().stream().map(s -> List.of(s.lon(), s.lat())).toList());
+        // Duraklar arası düz çizgi değil, yollar: çizginin uzunluğu planın km'siyle tutar.
+        assertThat(line.size()).isGreaterThan(10 * first.stopCount());
+        assertThat(lengthKm(line)).isBetween(first.distanceKm() * 0.9, first.distanceKm() * 1.001);
 
         Map<String, Object> stop = features.get(2);
         assertThat(props(stop)).containsEntry("kind", "STOP").containsEntry("sequence", 1)
@@ -90,6 +95,15 @@ class PlanGeoJsonApiTest extends SeededIntegrationTest {
     @Test
     void unknownPlanIsNotFound() {
         assertThat(mvc.get().uri("/api/plans/{id}/geojson", 999_999)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    private static double lengthKm(List<List<Double>> line) {
+        double meters = 0;
+        for (int i = 1; i < line.size(); i++) {
+            meters += DistanceCalculator.haversineMeters(new GeoPoint(line.get(i - 1).get(1), line.get(i - 1).get(0)),
+                    new GeoPoint(line.get(i).get(1), line.get(i).get(0)));
+        }
+        return meters / 1000;
     }
 
     @SuppressWarnings("unchecked")

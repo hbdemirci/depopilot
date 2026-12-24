@@ -1,7 +1,7 @@
 package com.depopilot.server.optimization.routing;
 
-import com.depopilot.server.optimization.geo.DistanceCalculator;
 import com.depopilot.server.optimization.geo.GeoPoint;
+import com.depopilot.server.optimization.geo.RoadDistances;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,11 +34,12 @@ final class RoutingInstance {
     final RoutingProblem problem;
     final RoutingSettings settings;
     final List<Stop> stops;
+    /** Metre; tek yönlü yollar yüzünden simetrik olmayabilir. */
     final long[][] distances;
     final long[] weightCapacityG;
     final long[] volumeCapacityL;
 
-    RoutingInstance(RoutingProblem problem, RoutingSettings settings) {
+    RoutingInstance(RoutingProblem problem, RoutingSettings settings, RoadDistances roads) {
         this.problem = problem;
         this.settings = settings;
         this.stops = buildStops(problem.orders());
@@ -46,7 +47,7 @@ final class RoutingInstance {
         List<GeoPoint> points = new ArrayList<>(stops.size() + 1);
         points.add(problem.depot());
         stops.forEach(s -> points.add(s.location()));
-        this.distances = new DistanceCalculator(settings.roadFactor()).matrix(points);
+        this.distances = roads.matrix(points);
 
         List<VehicleCapacity> vehicles = problem.vehicles();
         this.weightCapacityG = vehicles.stream().mapToLong(v -> floorUnits(v.maxWeightKg())).toArray();
